@@ -185,7 +185,19 @@
     var key = dedupeKey(path, opts);
     if (key && _inflight[key]) return _inflight[key];
     var promise = window.NULLApi.getClient().request(path, opts || {});
-    return key ? deduped(key, promise) : promise;
+    if (key) return deduped(key, promise);
+    /* Reads get a hard ceiling: a backend that accepts the connection
+       and never answers must not leave a page on its Loading state
+       forever. Mutations are not raced, because a timed-out write may
+       still have landed and reporting failure would be a guess. */
+    var timeout = new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        var err = new Error("The request timed out after 30 seconds. The backend may be unavailable.");
+        err.code = "request_timeout";
+        reject(err);
+      }, 30000);
+    });
+    return Promise.race([promise, timeout]);
   }
   /* Capped list with an honest total. The backend wraps the page as
      {items, total} when include_total=true; unwrap it back to the
