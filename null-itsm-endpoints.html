@@ -392,6 +392,110 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <div class="kpis" id="kpis"></div>
       <div id="alertStrip" style="margin:0 0 14px"></div>
 
+      <section class="ia-panel" id="inventoryAlerts" aria-label="Inventory alerts">
+        <div class="ia-head">
+          <div>
+            <h2>Inventory Alerts</h2>
+            <p>Alert rules over the inventory NULL actually collects, evaluated on the server. The strip above shows current candidates derived on read. Evaluate now persists alerts, notifies recipients in-app or by email, and auto-resolves cleared conditions. NULL has no paging, SMS, or push channel. Unknown data is counted as unknown, never as healthy.</p>
+          </div>
+          <div class="ia-tools">
+            <button type="button" class="btn-primary" id="iaEvaluateBtn">Evaluate now</button>
+            <button type="button" class="btn-ghost" id="iaNewRuleBtn">New rule</button>
+          </div>
+        </div>
+        <p class="ia-msg" id="iaMsg" role="status" aria-live="polite" hidden></p>
+        <div class="ia-subhead">
+          <h3 id="iaAlertsHeading">Persisted alerts</h3>
+          <label class="flabel" style="margin:0"><span class="eyebrow">State</span>
+            <select class="field" id="iaAlertStateFilter" style="width:auto">
+              <option value="">All states</option>
+              <option value="firing">Firing</option>
+              <option value="acknowledged">Acknowledged</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </label>
+        </div>
+        <div id="iaAlertsBody"><p class="ia-empty">Loading inventory alerts…</p></div>
+        <div class="ia-subhead">
+          <h3 id="iaRulesHeading">Alert rules</h3>
+        </div>
+        <div id="iaRulesBody"><p class="ia-empty">Loading alert rules…</p></div>
+        <form id="iaRuleForm" class="ia-form" novalidate hidden>
+          <div class="ia-form-row">
+            <label class="flabel"><span class="eyebrow">Rule name</span><input class="field" id="iaRuleName" placeholder="e.g. Stale laptops" required /></label>
+            <label class="flabel"><span class="eyebrow">Description</span><input class="field" id="iaRuleDesc" placeholder="What this rule covers" /></label>
+            <label class="flabel"><span class="eyebrow">Severity</span>
+              <select class="field" id="iaRuleSeverity">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+          </div>
+          <div class="ia-form-row">
+            <label class="flabel"><span class="eyebrow">Signal</span>
+              <select class="field" id="iaRuleSignal">
+                <option value="stale_checkin">Stale check-in</option>
+                <option value="missing_inventory">Missing inventory</option>
+                <option value="stale_inventory">Stale inventory</option>
+                <option value="eol_software">End-of-life software</option>
+                <option value="low_disk_space">Low disk space</option>
+                <option value="low_memory">Low total memory (capacity floor)</option>
+                <option value="critical_patches_missing">Critical patches missing</option>
+                <option value="failed_deployment">Failed deployment</option>
+              </select>
+            </label>
+            <label class="flabel" id="iaThresholdWrap"><span class="eyebrow">Threshold</span>
+              <input class="field" id="iaRuleThreshold" type="number" step="1" />
+              <span class="ia-note" id="iaThresholdHint"></span>
+            </label>
+            <label class="flabel"><span class="eyebrow">Scope</span>
+              <select class="field" id="iaRuleScope">
+                <option value="all">All endpoints</option>
+                <option value="group">Endpoint group</option>
+                <option value="platform">Platform</option>
+              </select>
+            </label>
+          </div>
+          <p class="ia-note" id="iaSignalNote" hidden></p>
+          <div class="ia-form-row">
+            <label class="flabel" id="iaGroupWrap" hidden><span class="eyebrow">Endpoint group</span>
+              <select class="field" id="iaRuleGroup"></select>
+              <span class="ia-note" id="iaGroupNote"></span>
+            </label>
+            <label class="flabel" id="iaPlatformWrap" hidden><span class="eyebrow">Platform</span>
+              <select class="field" id="iaRulePlatform">
+                <option value="windows">Windows</option>
+                <option value="macos">macOS</option>
+                <option value="linux">Linux</option>
+              </select>
+              <span class="ia-note">Endpoints with an unknown operating system never match a platform rule.</span>
+            </label>
+            <label class="flabel"><span class="eyebrow">Notification channel</span>
+              <select class="field" id="iaRuleChannel">
+                <option value="in_app">In-app</option>
+                <option value="email">Email</option>
+              </select>
+              <span class="ia-note">In-app or email only, through the existing notification service. No paging, SMS, or push exists in NULL.</span>
+            </label>
+            <label class="flabel"><span class="eyebrow">On-call schedule</span>
+              <select class="field" id="iaRuleSchedule"></select>
+              <span class="ia-note" id="iaScheduleNote"></span>
+            </label>
+          </div>
+          <fieldset class="ia-fieldset">
+            <legend>Recipients</legend>
+            <div class="ia-checkrow" id="iaRecipients"></div>
+            <p class="ia-note" id="iaRecipientsNote"></p>
+          </fieldset>
+          <label class="ia-check"><input type="checkbox" id="iaRuleActive" checked /> Rule is active</label>
+          <p class="ia-note">If every custom rule is inactive, the alert state is unknown, not healthy, and the built-in defaults do not run.</p>
+          <p class="err" id="iaRuleErr" role="alert" style="display:none"></p>
+          <div class="formfoot"><button type="button" class="btn-ghost" id="iaRuleCancel">Cancel</button><button type="submit" class="btn-primary" id="iaRuleSave">Create rule</button></div>
+        </form>
+      </section>
+
       <section class="yourdevices" aria-label="Your devices">
         <div class="yd-head"><h2>Your Devices</h2></div>
         <div class="yd-grid">
@@ -674,30 +778,20 @@ function renderKpis(){
   rebuildGroups();
 }
 
-/* Alerts strip (API mode only): stale endpoints, critical missing
-   patches, failed deployments. All derived from loaded backend data. */
+/* Alerts strip: server-side inventory alerts. The strip reads
+   GET /api/v1/inventory-alerts/current through
+   js/null-inventory-alerts.js. It no longer computes stale devices,
+   critical patches, or failed deployments in the browser from loaded
+   rows, and it never claims no alerts from partial data or on error. */
 function renderAlerts(){
   var host=document.getElementById("alertStrip");
   if(!host) return;
-  if(!apiMode){ host.innerHTML=""; return; }
-  if(apiListDenied){ host.innerHTML='<div class="alert">You don\'t have permission to view endpoints in this organization.</div>'; return; }
-  var E=window.NULLEndpoints, items=[];
-  apiEndpoints.forEach(function(ep){
-    var lv=E.liveness(ep);
-    if(lv.stale) items.push({sev:"warn", text:"<b>"+esc(apiName(ep))+"</b> is stale — "+esc(lv.detail)+"."});
-    var pc=E.patchCompliance(ep, apiPatchFindings);
-    if(pc.critical>0) items.push({sev:"crit", text:"<b>"+esc(apiName(ep))+"</b> is missing "+pc.critical+" critical patch"+(pc.critical===1?"":"es")+"."});
-  });
-  apiDeployments.forEach(function(d){
-    if(d.status==="failed") items.push({sev:"crit", text:"Deployment <b>"+esc(d.name)+"</b> failed."});
-  });
-  if(items.length===0){
-    host.innerHTML='<div class="alert ok">No endpoint alerts — no stale devices, no critical patches missing, no failed deployments.</div>';
+  if(!apiMode){ return; }
+  if(window.NULLInventoryAlerts){
+    window.NULLInventoryAlerts.renderStrip({denied: apiListDenied});
     return;
   }
-  host.innerHTML=items.map(function(it){
-    return '<div class="alert '+it.sev+'">'+it.text+'</div>';
-  }).join("");
+  host.innerHTML='<div class="alert" role="status">Loading inventory alerts from the server\u2026</div>';
 }
 
 /* ---- table state ---- */
@@ -1193,6 +1287,10 @@ var epBootTries = 0;
       document.querySelectorAll(".yd-card .yd-status").forEach(function(el){
         el.textContent="● Demo data, not a live check-in";
       });
+      /* Inventory alerts store nothing outside API mode and show no
+         sample rules or alerts; the module appends that copy to the
+         strip and fills the management section. */
+      if(window.NULLInventoryAlerts) window.NULLInventoryAlerts.renderNonApi(state);
       return;
     }
     apiMode=true;
@@ -1604,6 +1702,7 @@ var epBootTries = 0;
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-endpoints.js"></script>
+<script src="js/null-inventory-alerts.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>
