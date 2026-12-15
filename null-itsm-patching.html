@@ -347,7 +347,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
           </div>
         </div>
         <div class="table-wrap"><table class="pw-table" aria-label="Deployments">
-          <thead><tr><th scope="col">Deployment</th><th scope="col">Status</th><th scope="col">Verification</th><th scope="col">Created</th><th scope="col">Scheduled</th><th scope="col">Actions</th></tr></thead>
+          <thead><tr><th scope="col">Deployment</th><th scope="col">Action</th><th scope="col">Status</th><th scope="col">Verification</th><th scope="col">Created</th><th scope="col">Scheduled</th><th scope="col">Actions</th></tr></thead>
           <tbody id="depBody"><tr><td colspan="6">Loading…</td></tr></tbody>
         </table></div>
         <p class="pw-note"><b>Approve before execute.</b> A deployment can only execute from Approved. A deployment cannot be cancelled once it is executing. A failed item cannot be retried from this console; create a new deployment containing that endpoint and patch instead. There is no deployment editing, pause, or delete in the API.</p>
@@ -356,7 +356,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
 
     <!-- ============ APPLICATION DISTRIBUTION ============ -->
     <section class="pw-view" data-view="applications" hidden aria-label="Application distribution">
-      <div class="pw-view-head"><h2>Application Distribution</h2><p>Approved application packages deployed to endpoints through the agent job system, with the same approve-before-execute rules as patch deployments.</p></div>
+      <div class="pw-view-head"><h2>Application Distribution</h2><p>Approved application packages installed on or removed from endpoints through the agent job system, with the same approve-before-execute rules as patch deployments.</p></div>
       <section class="pw-panel">
         <div class="pw-panel-head"><div><h3 id="appPkgHeading">Approved Packages (0)</h3><p>Packages are created by hand. The package name must pass the strict charset the agent accepts: letters, digits, dot, plus, colon, tilde, underscore, hyphen, no leading dash, no spaces or shell characters.</p></div></div>
         <div class="table-wrap"><table class="pw-table" aria-label="Approved application packages">
@@ -375,23 +375,26 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
         </form>
       </section>
       <section class="pw-panel" style="margin-top:16px">
-        <div class="pw-panel-head"><div><h3 id="appDepHeading">App Deployments (0)</h3><p>One app_deploy agent job per item. The agent installs exactly the package named and verifies the installed version afterwards. Verification reads the latest agent inventory software list for each endpoint.</p></div>
+        <div class="pw-panel-head"><div><h3 id="appDepHeading">App Deployments (0)</h3><p>One agent job per item: app_deploy installs exactly the package named and verifies the installed version; app_uninstall removes it (configuration files stay) and verifies it is gone. Verification reads the latest agent inventory software list for each endpoint.</p></div>
           <div class="pw-tools"><span class="jobs-count" id="appDepCount">Showing 0 of 0 deployments</span></div>
         </div>
         <div class="table-wrap"><table class="pw-table" aria-label="Application deployments">
           <thead><tr><th scope="col">Deployment</th><th scope="col">Status</th><th scope="col">Verification</th><th scope="col">Created</th><th scope="col">Scheduled</th><th scope="col">Actions</th></tr></thead>
-          <tbody id="appDepBody"><tr><td colspan="6">Loading…</td></tr></tbody>
+          <tbody id="appDepBody"><tr><td colspan="7">Loading…</td></tr></tbody>
         </table></div>
         <form id="appDepForm" class="pw-form" style="margin-top:14px">
           <div class="pw-form-row">
             <label class="flabel"><span class="eyebrow">Deployment name</span><input class="field" id="appDepName" placeholder="e.g. Deploy curl to lab" required /></label>
+            <label class="flabel"><span class="eyebrow">Action</span><select class="field" id="appDepAction"><option value="install">Install</option><option value="uninstall">Uninstall</option></select></label>
             <label class="flabel"><span class="eyebrow">Package</span><select class="field" id="appDepPkg"></select></label>
-            <label class="flabel"><span class="eyebrow">Endpoint</span><select class="field" id="appDepEp"></select></label>
+            <label class="flabel"><span class="eyebrow">Target</span><select class="field" id="appDepTarget"><option value="endpoint">One endpoint</option><option value="group">Endpoint group</option></select></label>
+            <label class="flabel" id="appDepEpWrap"><span class="eyebrow">Endpoint</span><select class="field" id="appDepEp"></select></label>
+            <label class="flabel" id="appDepGroupWrap" hidden><span class="eyebrow">Endpoint group</span><select class="field" id="appDepGroup"></select></label>
           </div>
           <p class="err" id="appDepErr" role="alert" style="display:none"></p>
           <div class="formfoot"><button type="submit" class="null-btn-primary">Create deployment</button></div>
         </form>
-        <p class="pw-note"><b>Approve before execute.</b> A deployment can only execute from Approved (or from Timed out, which re-issues only its timed-out items). A deployment cannot be cancelled once it is executing. Verification passes only when the package name is present in each endpoint's latest inventory software list; no inventory means pending, never a pass.</p>
+        <p class="pw-note"><b>Approve before execute.</b> A deployment can only execute from Approved (or from Timed out, which re-issues only its timed-out items). A deployment cannot be cancelled once it is executing. Install verification passes only when the package name is present in each endpoint's latest inventory software list; uninstall verification passes only when it is absent. No inventory means pending, never a pass. Group membership is snapshotted into items at creation. Uninstall asks for confirmation before anything is created, and still needs approval before it can execute.</p>
       </section>
     </section>
 
