@@ -9,8 +9,18 @@
 
    DATA RULES (from patch-workspace-audit.md — read it before changing this):
    - There is no patching summary endpoint. Every number on this page is a
-     client-side derivation from the five real list endpoints, and the page
-     says so. Nothing here is a trend: all metrics are current state.
+     client-side derivation from the five real list endpoints, except the
+     deployment reliability panel, which reads GET /patching/reliability
+     when connected. The page says so. Nothing here is a trend: all
+     metrics are current state.
+   - Patch disposition (approved | declined | superseded) is set per
+     patch from the catalog detail. Writes need patching:approve; the
+     actions stay visible in API mode (the approve modal pattern) and a
+     403 from the API is surfaced, not pre-hidden. Demo mode shows no
+     disposition actions and never mutates demo data. A patch object
+     with no disposition field (demo data, or an older backend) reads
+     "Not recorded", never a guessed Approved, and its reliability
+     reads "Not recorded" rather than "No deployments yet".
    - Finding statuses are missing | installed | failed | superseded.
      Only status "missing" counts as open. (An earlier helper filtered on
      "open" / "detected", which no finding ever has, so compliance always
@@ -36,7 +46,7 @@
      delivery is not connected: no MDM/DDM channel and no agent
      OS-update enforcement job exist, and the UI labels that.
    - HONEST GAPS (no backend): maintenance windows, reboot
-     policy, vendor feed / patch repository, patch decline / supersede,
+     policy, vendor feed / patch repository,
      test groups and auto-approve, pre/post-deployment activities, user
      deferral, Wake on LAN, deployment editing, per-item retry / pause /
      delete, per-finding actions. Those views are labelled planned or
@@ -52,6 +62,7 @@
   var endpoints = [], findings = [], scans = [], deployments = [], patches = [];
   var appPackages = [], appDeployments = [];
   var depPolicies = [], depPoliciesError = null, depGroups = [];
+  var reliability = null, reliabilityError = null;
   var announcementDismissed = null; // null = unknown, do not show yet
   var perms = {}, permsLoaded = false, mode = 'loading';
   var partialFailed = false, loadedOnce = false;
@@ -60,7 +71,7 @@
   var filters = {
     findings: { status: 'missing', severity: '', endpoint: '', q: '' },
     scans: { status: '', endpoint: '', q: '' },
-    catalog: { severity: '', q: '' },
+    catalog: { severity: '', disposition: '', q: '' },
     deployments: { status: '', q: '' }
   };
 
@@ -157,6 +168,51 @@
   }
   function can(action) { return !!perms[action]; }
 
+  /* ------------------------------------------------- disposition, reliability */
+  /* Null when the patch object carries no disposition field at all
+     (demo data or an older backend): display "Not recorded", do not
+     guess Approved. */
+  function dispositionOf(p) {
+    var d = String((p && p.disposition) || '').toLowerCase();
+    return (d === 'approved' || d === 'declined' || d === 'superseded') ? d : null;
+  }
+  function dispositionLabel(d) {
+    return { approved: 'Approved', declined: 'Declined', superseded: 'Superseded' }[d] || 'Not recorded';
+  }
+  function dispositionBadge(p) {
+    var d = dispositionOf(p);
+    if (!d) return '<span class="dim">Not recorded</span>';
+    var cls = d === 'approved' ? 'st-ok' : d === 'declined' ? 'st-declined' : 'st-superseded';
+    return '<span class="st ' + cls + '">' + dispositionLabel(d) + '</span>';
+  }
+  function relCounts(p) {
+    return {
+      ok: Number(p.deployment_succeeded) || 0,
+      failed: Number(p.deployment_failed) || 0,
+      timedOut: Number(p.deployment_timed_out) || 0
+    };
+  }
+  function relCountsText(c) {
+    var parts = [c.ok + ' ok', c.failed + ' failed'];
+    if (c.timedOut > 0) parts.push(c.timedOut + ' timed out');
+    return parts.join(', ');
+  }
+  /* Reliability cell/detail text. Fields absent entirely reads
+     "Not recorded"; fields present with a null rate means the patch
+     has no completed deployment items yet. */
+  function reliabilityHtml(p) {
+    var recorded = p && (p.reliability_rate !== undefined ||
+      p.deployment_succeeded !== undefined || p.deployment_failed !== undefined ||
+      p.deployment_timed_out !== undefined);
+    if (!recorded) return '<span class="dim">Not recorded</span>';
+    var rate = (p.reliability_rate == null || isNaN(Number(p.reliability_rate)))
+      ? null : Number(p.reliability_rate);
+    if (rate === null) return '<span class="dim">No deployments yet</span>';
+    var counts = relCountsText(relCounts(p));
+    return '<span title="' + esc(counts) + '">' + Math.round(rate * 100) + '%</span>' +
+      '<span class="pw-rel-sub">' + esc(counts) + '</span>';
+  }
+
   /* ------------------------------------------------------- view switching */
   var VIEWS = ['overview', 'scans', 'findings', 'catalog', 'deployments',
     'applications', 'policies', 'windows', 'reboot'];
@@ -185,7 +241,7 @@
   }
 
   function renderView(name) {
-    if (name === 'overview') { renderKpis(); renderCharts(); renderDepStatus(); }
+    if (name === 'overview') { renderKpis(); renderCharts(); renderDepStatus(); renderReliability(); }
     else if (name === 'scans') renderScans();
     else if (name === 'findings') renderFindings();
     else if (name === 'catalog') renderCatalog();
@@ -370,6 +426,50 @@
       '<div class="pw-stat-row"><span>Verification pending</span><b>' + ver.pending + '</b></div>';
   }
 
+  /* Deployment reliability from GET /patching/reliability. Demo and
+     other non-API modes show an honest not-connected state with no
+     invented numbers; a failed load says so instead of reading zero. */
+  function renderReliability() {
+    var host = $('reliabilityBody');
+    if (!host) return;
+    if (mode !== 'api') {
+      host.innerHTML = '<p class="pw-empty">' + (mode === 'loading'
+        ? 'Loading patching data…'
+        : 'Deployment reliability is available when connected to the backend. No reliability figures are shown in this mode.') + '</p>';
+      return;
+    }
+    if (reliabilityError) {
+      host.innerHTML = '<p class="pw-empty">Deployment reliability could not be loaded: ' +
+        esc(reliabilityError) + ' This does not mean there have been no deployments.</p>';
+      return;
+    }
+    if (!reliability) {
+      host.innerHTML = '<p class="pw-empty">Loading deployment reliability…</p>';
+      return;
+    }
+    var r = reliability;
+    function num(v) { return v == null || isNaN(Number(v)) ? 'Not recorded' : String(Number(v)); }
+    var rate = (r.reliability_rate == null || isNaN(Number(r.reliability_rate)))
+      ? null : Number(r.reliability_rate);
+    function row(label, value) {
+      return '<div class="pw-stat-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
+    }
+    host.innerHTML =
+      row('Deployment reliability', rate === null
+        ? 'No completed deployment items yet'
+        : Math.round(rate * 100) + '%') +
+      row('Items succeeded', num(r.items_succeeded)) +
+      row('Items failed', num(r.items_failed)) +
+      row('Items timed out', num(r.items_timed_out)) +
+      row('Items skipped', num(r.items_skipped)) +
+      row('Patches approved', num(r.patches_approved)) +
+      row('Patches declined', num(r.patches_declined)) +
+      row('Patches superseded', num(r.patches_superseded)) +
+      row('Missing findings', num(r.findings_missing)) +
+      row('Missing findings on declined patches', num(r.findings_missing_declined)) +
+      row('Superseded findings', num(r.findings_superseded));
+  }
+
   /* ------------------------------------------------------------ quick actions */
   function updateQuickActions() {
     document.querySelectorAll('[data-qa]').forEach(function (btn) {
@@ -486,7 +586,9 @@
       var ep = epById[f.endpoint_id];
       return '<tr><td><a href="null-itsm-endpoint-detail.html?id=' + encodeURIComponent(f.endpoint_id) + '">' +
         esc(ep ? apiName(ep) : f.endpoint_id) + '</a></td>' +
-        '<td><a href="#" data-patch="' + esc(f.patch_id) + '">' + esc(f.patch_title || '—') + '</a></td>' +
+        '<td><a href="#" data-patch="' + esc(f.patch_id) + '">' + esc(f.patch_title || '—') + '</a>' +
+        (String(f.patch_disposition || '').toLowerCase() === 'declined'
+          ? ' <span class="st st-declined">Declined</span>' : '') + '</td>' +
         '<td>' + esc(f.patch_kb_id || '—') + '</td>' +
         '<td><span class="sev-dot ' + sevClass(f.patch_severity) + '"></span>' + esc(f.patch_severity || '—') + '</td>' +
         '<td class="nowrap">' + esc(E.fmtDateTime(f.detected_at)) + '</td>' +
@@ -507,6 +609,7 @@
       return dateDesc(a.created_at, b.created_at);
     }).filter(function (p) {
       if (f.severity && String(p.severity || '').toLowerCase() !== f.severity) return false;
+      if (f.disposition && dispositionOf(p) !== f.disposition) return false;
       if (f.q) {
         var hay = ((p.title || '') + ' ' + (p.kb_id || '') + ' ' + (p.vendor || '')).toLowerCase();
         if (hay.indexOf(f.q.toLowerCase()) < 0) return false;
@@ -522,7 +625,7 @@
     var cnt = $('catCount');
     if (cnt) cnt.textContent = 'Showing ' + rows.length + ' of ' + patches.length + ' patches';
     if (rows.length === 0) {
-      host.innerHTML = '<tr class="no-rows"><td colspan="7">' +
+      host.innerHTML = '<tr class="no-rows"><td colspan="9">' +
         (patches.length === 0 ? 'No patches in the catalog yet. Patches appear here only when an agent scan reports them.'
           : 'No patches match these filters.') + '</td></tr>';
       return;
@@ -535,7 +638,9 @@
         '<td><span class="sev-dot ' + sevClass(p.severity) + '"></span>' + esc(p.severity || '—') + '</td>' +
         '<td>' + esc(p.category || '—') + '</td>' +
         '<td>' + esc(p.os_family || '—') + '</td>' +
-        '<td>' + esc((p.cve_ids || []).join(', ') || '—') + '</td></tr>';
+        '<td>' + esc((p.cve_ids || []).join(', ') || '—') + '</td>' +
+        '<td>' + dispositionBadge(p) + '</td>' +
+        '<td>' + reliabilityHtml(p) + '</td></tr>';
     }).join('');
     host.querySelectorAll('[data-patch]').forEach(function (el) {
       el.addEventListener('click', function () { openPatchDetail(el.getAttribute('data-patch')); });
@@ -552,6 +657,28 @@
         var ep = epById[f.endpoint_id];
         return '<li>' + esc(ep ? apiName(ep) : f.endpoint_id) + ' <span class="dim">detected ' + esc(E.fmtDateTime(f.detected_at)) + '</span></li>';
       }).join('');
+      var disp = dispositionOf(p);
+      var supersededBy = p.superseded_by_patch_id
+        ? (patchById[p.superseded_by_patch_id]
+          ? patchById[p.superseded_by_patch_id].title
+          : String(p.superseded_by_patch_id))
+        : null;
+      var dispActions = '';
+      if (mode !== 'api') {
+        dispActions = '<p class="dim">Disposition changes need the API. Decline, supersede, and reinstate are not available in demo, signed-out, or backend-down mode, and nothing here changes demo data.</p>';
+      } else {
+        if (permsLoaded && !can('patching:approve')) {
+          dispActions += '<p class="dim">This account does not list the patching:approve permission. The server will reject a disposition change and show its reason below.</p>';
+        }
+        dispActions += '<div id="dispFormHost"></div>' +
+          '<p class="err" id="dispErr" role="alert" hidden></p>' +
+          '<div class="formfoot" id="dispActions">' +
+          ((disp === 'declined' || disp === 'superseded')
+            ? '<button type="button" class="null-btn-primary" data-disp-action="reinstate">Reinstate</button>'
+            : '<button type="button" class="null-btn-ghost" data-disp-action="decline">Decline</button>' +
+              '<button type="button" class="null-btn-ghost" data-disp-action="supersede">Supersede</button>') +
+          '<button type="button" class="null-btn-ghost" data-disp-action="close">Close</button></div>';
+      }
       openModal(p.title || 'Patch', '' +
         '<dl class="pw-defs">' +
         '<div><dt>Vendor</dt><dd>' + esc(p.vendor || 'Not reported') + '</dd></div>' +
@@ -562,11 +689,120 @@
         '<div><dt>CVE ids</dt><dd>' + esc((p.cve_ids || []).join(', ') || 'None reported') + '</dd></div>' +
         '<div><dt>Release date</dt><dd>' + esc(p.release_date ? E.fmtDateTime(p.release_date) : 'Not reported by the agent') + '</dd></div>' +
         '<div><dt>Description</dt><dd>' + esc(p.description || 'Not reported by the agent') + '</dd></div>' +
+        '<div><dt>Disposition</dt><dd>' + dispositionBadge(p) + '</dd></div>' +
+        '<div><dt>Disposition reason</dt><dd>' + esc(p.disposition_reason ||
+          (disp === 'approved' ? 'Not applicable' : disp ? 'None recorded' : 'Not recorded')) + '</dd></div>' +
+        '<div><dt>Superseded by</dt><dd>' + esc(supersededBy ||
+          (disp === 'superseded' ? 'Not recorded' : 'Not applicable')) + '</dd></div>' +
+        '<div><dt>Disposition changed</dt><dd>' + (p.disposition_at
+          ? esc(E.fmtDateTime(p.disposition_at)) +
+            (p.disposition_by_id ? ' by <span class="mono">' + esc(p.disposition_by_id) + '</span>' : '')
+          : 'Not recorded') + '</dd></div>' +
+        '<div><dt>Deployment reliability</dt><dd>' + reliabilityHtml(p) + '</dd></div>' +
         '</dl>' +
         '<h4>Currently missing on ' + missingHere.length + ' endpoint' + (missingHere.length === 1 ? '' : 's') + '</h4>' +
         (missingHere.length === 0 ? '<p class="dim">No endpoint currently reports this patch as missing.</p>'
           : '<ul class="pw-list">' + eps + '</ul>') +
-        '<p class="dim">Patches are listed because agent scans reported them. There is no vendor feed and no manual add.</p>');
+        '<p class="dim">Patches are listed because agent scans reported them. There is no vendor feed and no manual add.</p>' +
+        dispActions, function (modal) {
+          if (mode !== 'api') return;
+          var errEl = modal.querySelector('#dispErr');
+          var formHost = modal.querySelector('#dispFormHost');
+          function fail(msg) { errEl.textContent = msg; errEl.hidden = false; }
+          function setBusy(busy) {
+            modal.querySelectorAll('#dispActions button, #dispFormHost button').forEach(function (b) {
+              b.disabled = busy;
+            });
+          }
+          function submit(path, body, label) {
+            errEl.hidden = true;
+            setBusy(true);
+            req(path, { method: 'POST', body: body }).then(function () {
+              closeModal(modal);
+              toast(label);
+              return refreshAfterWrite();
+            }).then(function (ok) {
+              if (ok && patchById[patchId]) openPatchDetail(patchId);
+            }).catch(function (err) {
+              setBusy(false);
+              fail(E.errMessage(err));
+            });
+          }
+          function reasonField(placeholder) {
+            return '<label class="flabel"><span class="eyebrow">Reason (required)</span>' +
+              '<textarea class="field" id="dispReason" rows="3" placeholder="' + esc(placeholder) + '"></textarea></label>';
+          }
+          function wireForm(onSubmit) {
+            var form = formHost.querySelector('form');
+            form.querySelector('[data-disp-cancel]').addEventListener('click', function () {
+              formHost.innerHTML = '';
+              errEl.hidden = true;
+            });
+            form.addEventListener('submit', function (ev) {
+              ev.preventDefault();
+              var reasonEl = form.querySelector('#dispReason');
+              var reason = reasonEl ? reasonEl.value.trim() : '';
+              if (!reason) { fail('A reason is required.'); if (reasonEl) reasonEl.focus(); return; }
+              onSubmit(reason);
+            });
+            var first = form.querySelector('select, textarea');
+            if (first) first.focus();
+          }
+          modal.querySelectorAll('[data-disp-action]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var action = b.getAttribute('data-disp-action');
+              errEl.hidden = true;
+              if (action === 'close') { closeModal(modal); return; }
+              if (action === 'reinstate') {
+                submit('/api/v1/patching/patches/' + encodeURIComponent(patchId) + '/reinstate',
+                  {}, 'Patch reinstated.');
+                return;
+              }
+              if (action === 'decline') {
+                formHost.innerHTML = '<form id="dispDeclineForm">' +
+                  '<h4>Decline this patch</h4>' +
+                  '<p class="dim">Its findings stay missing and are counted separately on the overview. It cannot be added to a new deployment while declined.</p>' +
+                  reasonField('Why is this patch being declined?') +
+                  '<div class="formfoot"><button type="button" class="null-btn-ghost" data-disp-cancel>Cancel</button>' +
+                  '<button type="submit" class="null-btn-primary">Decline patch</button></div></form>';
+                wireForm(function (reason) {
+                  submit('/api/v1/patching/patches/' + encodeURIComponent(patchId) + '/decline',
+                    { reason: reason }, 'Patch declined.');
+                });
+                return;
+              }
+              if (action === 'supersede') {
+                var replacements = patches.filter(function (x) {
+                  return dispositionOf(x) === 'approved' && String(x.id) !== String(patchId);
+                });
+                if (replacements.length === 0) {
+                  formHost.innerHTML = '<h4>Supersede this patch</h4>' +
+                    '<p class="dim">No other approved patch is available to supersede this one. A replacement must be an approved patch in the catalog.</p>';
+                  return;
+                }
+                formHost.innerHTML = '<form id="dispSupersedeForm">' +
+                  '<h4>Supersede this patch</h4>' +
+                  '<p class="dim">Its missing findings flip to superseded. It cannot be added to a new deployment while superseded.</p>' +
+                  '<label class="flabel"><span class="eyebrow">Replacement patch</span>' +
+                  '<select class="field" id="dispReplacement">' +
+                  replacements.map(function (x) {
+                    return '<option value="' + esc(x.id) + '">' + esc(x.title || x.id) +
+                      (x.kb_id ? ' (' + esc(x.kb_id) + ')' : '') + '</option>';
+                  }).join('') + '</select></label>' +
+                  reasonField('Why is this patch being superseded?') +
+                  '<div class="formfoot"><button type="button" class="null-btn-ghost" data-disp-cancel>Cancel</button>' +
+                  '<button type="submit" class="null-btn-primary">Supersede patch</button></div></form>';
+                wireForm(function (reason) {
+                  var replacementId = formHost.querySelector('#dispReplacement').value;
+                  if (!replacementId) { fail('Pick a replacement patch first.'); return; }
+                  submit('/api/v1/patching/patches/' + encodeURIComponent(patchId) + '/supersede',
+                    { superseded_by_patch_id: replacementId, reason: reason },
+                    'Patch superseded.');
+                });
+              }
+            });
+          });
+        });
     }
     if (cached) { show(cached); return; }
     getPatch(patchId).then(show).catch(function (err) { toast(E.errMessage(err)); });
@@ -1079,8 +1315,14 @@
           }
           return true;
         }).map(function (p) {
-          return '<label class="pw-check"><input type="checkbox" class="depPatch" value="' + esc(p.id) + '" /> ' +
-            esc(p.title) + ' <span class="dim">· ' + esc(p.severity || '') + (p.kb_id ? ' · ' + esc(p.kb_id) : '') + '</span></label>';
+          var disp = dispositionOf(p);
+          var blocked = disp === 'declined' || disp === 'superseded';
+          return '<label class="pw-check' + (blocked ? ' is-disabled' : '') + '">' +
+            '<input type="checkbox" class="depPatch" value="' + esc(p.id) + '"' +
+            (blocked ? ' disabled' : '') + ' /> ' +
+            esc(p.title) + ' <span class="dim">· ' + esc(p.severity || '') + (p.kb_id ? ' · ' + esc(p.kb_id) : '') + '</span>' +
+            (blocked ? ' <span class="st ' + (disp === 'declined' ? 'st-declined' : 'st-superseded') + '">' +
+              dispositionLabel(disp) + ', cannot deploy</span>' : '') + '</label>';
         }).join('');
         patchList.innerHTML = rows || '<p class="dim">No patches match these filters.</p>';
       }
@@ -1482,6 +1724,7 @@
     sel('scanEpFilter', function (e) { filters.scans.endpoint = e.target.value; renderScans(); });
     inp('scanSearch', function (e) { filters.scans.q = e.target.value.trim(); renderScans(); });
     sel('catSevFilter', function (e) { filters.catalog.severity = e.target.value; renderCatalog(); });
+    sel('catDispFilter', function (e) { filters.catalog.disposition = e.target.value; renderCatalog(); });
     inp('catSearch', function (e) { filters.catalog.q = e.target.value.trim(); renderCatalog(); });
     sel('depStatusFilter', function (e) { filters.deployments.status = e.target.value; renderDeployments(); });
     inp('depSearch', function (e) { filters.deployments.q = e.target.value.trim(); renderDeployments(); });
@@ -1590,7 +1833,15 @@
         .catch(function () { depGroups = []; }),
       E.deploymentAnnouncementState().then(function (st) {
         announcementDismissed = !!(st && st.dismissed);
-      }).catch(function () { announcementDismissed = true; })
+      }).catch(function () { announcementDismissed = true; }),
+      req('/api/v1/patching/reliability').then(function (r) {
+        reliability = r || null; reliabilityError = null;
+      }).catch(function (err) {
+        /* Panel-level failure only: keep any previous figures out of
+           the render and say the load failed, never zero. */
+        reliability = null;
+        reliabilityError = E.errMessage(err);
+      })
     ]).then(function (res) {
       if (seq !== refreshSeq) return false;
       /* Failed lists keep previous records, labeled stale, instead
@@ -1682,6 +1933,7 @@
         appPackages: appPackages.length,
         appDeployments: appDeployments.length,
         deploymentPolicies: depPolicies.length,
+        reliabilityLoaded: !!reliability,
         perms: Object.keys(perms)
       };
     }
