@@ -400,12 +400,12 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </div>
       <div class="epanel" aria-label="About endpoint groups">
-        <p style="margin:0"><b>Draft groups are stored in this browser only.</b> The NULL API has no endpoint-group model yet — no table, no routes — so groups created here cannot be shared with other admins or enforced server-side. The member lists and compliance numbers below are computed from the live backend endpoint list; only the grouping itself is local. A backend round is needed for real groups and policies (see the boundary report).</p>
+        <p style="margin:0"><b>Saved groups live in the NULL API</b> and are shared with other admins in your organization. In demo mode there is no API session, so groups there are drafts in this browser only and are labelled as such. Member lists and compliance numbers are computed from the endpoint list. Policies and schedules are still browser-local drafts: nothing on that tab is enforced server-side yet.</p>
       </div>
 
       <div class="modetabs" role="tablist" aria-label="Endpoint group views" id="groupTabs">
         <button type="button" class="modetab active" data-tab="derived" role="tab" id="null-tab-derived" aria-selected="true" aria-controls="groupBody">Groups from live data</button>
-        <button type="button" class="modetab" data-tab="draft" role="tab" id="null-tab-draft" aria-selected="false" aria-controls="groupBody">Draft groups</button>
+        <button type="button" class="modetab" data-tab="draft" role="tab" id="null-tab-draft" aria-selected="false" aria-controls="groupBody">Saved groups</button>
         <button type="button" class="modetab" data-tab="policies" role="tab" id="null-tab-policies" aria-selected="false" aria-controls="groupBody">Policies &amp; schedules</button>
       </div>
 
@@ -539,17 +539,17 @@ function syncNav(){
   });
 }
 
-/* ==== Endpoint Groups (derived groups from live data + browser-local drafts) ==== */
-/* The backend has no endpoint-group model, so draft groups and draft
-   policies live in localStorage and are labelled as such everywhere
-   they appear. Member lists, counts and compliance numbers are always
-   computed from the live backend endpoint list — only the grouping is
-   local. */
+/* ==== Endpoint Groups (derived + saved API groups; demo drafts) ==== */
+/* Saved groups are real API data (migration 0050): org-scoped static
+   sets of endpoints. Demo mode has no API session, so demo groups
+   stay browser-local drafts and are labelled as such. Draft policies
+   are browser-local in every mode; nothing there is enforced. */
 var GROUP_POLICY_KEY = 'null-itsm-endpoint-policies-v1';
 var groupTab = "derived";
 var gEndpoints = [], gPatch = [], gVuln = [];
 var gState = "loading", gLoadFailed = 0;
-var gDraftSel = null; // id of draft group being edited, or null for new
+var gGroups = []; // saved groups from the API (API mode only)
+var gGroupsError = null; // why saved groups could not load, if they could not
 
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function apiName(ep){ return ep.display_name || ep.hostname; }
@@ -623,81 +623,162 @@ function renderDerived(){
     section("By device type", byType)+section("By operating system", byOs)+section("By agent status", byStatus);
 }
 
-function renderDrafts(){
+/* Groups in the shape the cards and policy targets use, whichever
+   mode supplied them. Saved groups carry endpoint_ids from the API;
+   demo drafts carry endpointIds from localStorage. */
+function currentGroups(){
   var E=window.NULLEndpoints;
-  var groups=E.loadDraftGroups();
-  var h='<p class="dim">Draft groups live in this browser only (localStorage key <span class="mono">null-itsm-endpoint-groups-v1</span>). They are not shared, not enforced server-side, and disappear if browser storage is cleared.</p>';
-  h+='<div style="margin:0 0 14px"><button type="button" class="btn-primary" id="newGroupBtn">+ New draft group</button></div>';
+  if(gState==="api"){
+    return gGroups.map(function(g){
+      return { id:String(g.id), name:g.name, description:g.description||"",
+               endpointIds:(g.endpoint_ids||[]).map(String), saved:true };
+    });
+  }
+  return E.loadDraftGroups().map(function(g){
+    return { id:String(g.id), name:g.name, description:g.description||"",
+             endpointIds:(g.endpointIds||[]).map(String), saved:false };
+  });
+}
+function groupMembers(g){
+  return gEndpoints.filter(function(ep){ return g.endpointIds.indexOf(String(ep.id))>-1; });
+}
+function reloadGroups(){
+  var E=window.NULLEndpoints;
+  return E.listEndpointGroups().then(function(rows){
+    gGroups=rows||[]; gGroupsError=null;
+  }).catch(function(err){
+    gGroups=[]; gGroupsError=E.errMessage(err);
+  });
+}
+
+function renderSaved(){
+  var host=document.getElementById("groupBody");
+  var api=gState==="api";
+  if(api && gGroupsError){
+    host.innerHTML='<div class="empty">Saved groups could not be loaded: '+esc(gGroupsError)+
+      ' This does not mean there are no groups.</div>';
+    return;
+  }
+  var groups=currentGroups();
+  var h=api
+    ? '<p class="dim">Saved groups are stored in the NULL API and shared with other admins in your organization. Membership is a static list of endpoints; there are no dynamic rules.</p>'
+    : '<p class="dim">'+(gState==="demo"?"Demo mode":"No live API session")+': draft groups live in this browser only (localStorage key <span class="mono">null-itsm-endpoint-groups-v1</span>). They are not shared and disappear if browser storage is cleared. Sign in against a live backend for saved groups.</p>';
+  h+='<div style="margin:0 0 14px"><button type="button" class="btn-primary" id="newGroupBtn">+ New '+(api?"group":"draft group")+'</button></div>';
   h+='<div id="draftForm"></div>';
   if(groups.length===0){
-    h+='<div class="empty">No draft groups yet. Create one to group endpoints for patching and reporting — it stays in this browser until the API supports real groups.</div>';
+    h+='<div class="empty">'+(api
+      ? 'No saved groups yet. Create one to group endpoints for patching, policy and reporting.'
+      : 'No draft groups yet. Create one to group the demo devices.')+'</div>';
   }
   groups.forEach(function(g){
-    var members=gEndpoints.filter(function(ep){ return (g.endpointIds||[]).indexOf(String(ep.id))>-1; });
-    var s=groupStats(members);
-    h+='<div class="groupcard"><h2>'+esc(g.name)+' <span class="dim" style="font-weight:400">· draft, browser-local</span></h2><p style="margin:4px 0">'+esc(g.description||"")+'</p><p style="margin:4px 0">'+statLine(s)+'</p>'+memberRows(members)+
+    var members=groupMembers(g);
+    var st=groupStats(members);
+    var missing=g.endpointIds.length-members.length;
+    h+='<div class="groupcard"><h2>'+esc(g.name)+' <span class="dim" style="font-weight:400">· '+(g.saved?"saved group":"draft, browser-local")+'</span></h2><p style="margin:4px 0">'+esc(g.description)+'</p><p style="margin:4px 0">'+statLine(st)+'</p>'+
+    (missing>0 ? '<p class="dim" style="margin:4px 0">'+missing+' member'+(missing===1?" is":"s are")+' not in the loaded endpoint list, so the numbers above cover loaded members only.</p>' : '')+
+    memberRows(members)+
     '<div style="margin-top:10px;display:flex;gap:8px"><button type="button" class="btn-ghost" data-edit="'+esc(g.id)+'">Edit</button><button type="button" class="btn-ghost" data-del="'+esc(g.id)+'" style="color:#B94E32">Delete</button></div></div>';
   });
-  var host=document.getElementById("groupBody");
   host.innerHTML=h;
-  document.getElementById("newGroupBtn").addEventListener("click",function(){ openDraftForm(null); });
+  document.getElementById("newGroupBtn").addEventListener("click",function(){ openGroupForm(null); });
   host.querySelectorAll("[data-edit]").forEach(function(b){
-    b.addEventListener("click",function(){ openDraftForm(b.getAttribute("data-edit")); });
+    b.addEventListener("click",function(){ openGroupForm(b.getAttribute("data-edit")); });
   });
   host.querySelectorAll("[data-del]").forEach(function(b){
     b.addEventListener("click",function(){
-      var gs=E.loadDraftGroups().filter(function(g){ return String(g.id)!==b.getAttribute("data-del"); });
-      E.saveDraftGroups(gs);
-      renderGroupBody();
+      var id=b.getAttribute("data-del");
+      if(gState!=="api"){
+        var E=window.NULLEndpoints;
+        E.saveDraftGroups(E.loadDraftGroups().filter(function(g){ return String(g.id)!==id; }));
+        renderGroupBody();
+        return;
+      }
+      b.disabled=true;
+      window.NULLEndpoints.deleteEndpointGroup(id).then(function(){
+        return reloadGroups();
+      }).then(function(){ renderGroupBody(); }).catch(function(err){
+        b.disabled=false;
+        window.alert("Delete failed: "+window.NULLEndpoints.errMessage(err));
+      });
     });
   });
 }
 
-function openDraftForm(id){
+function openGroupForm(id){
   var E=window.NULLEndpoints;
-  var groups=E.loadDraftGroups();
-  var g=id ? groups.filter(function(x){ return String(x.id)===String(id); })[0] : null;
+  var api=gState==="api";
+  var groups=currentGroups();
+  var g=id ? groups.filter(function(x){ return x.id===String(id); })[0] : null;
   var host=document.getElementById("draftForm");
-  host.innerHTML='<div class="epanel"><h2 style="margin-top:0">'+(g?"Edit draft group":"New draft group")+'</h2>'+
+  host.innerHTML='<div class="epanel"><h2 style="margin-top:0">'+(g?"Edit ":"New ")+(api?"group":"draft group")+'</h2>'+
   '<label class="flabel"><span class="eyebrow">Group name</span><input class="field" id="dgName" value="'+esc(g?g.name:"")+'" placeholder="e.g. Finance laptops" /></label>'+
-  '<label class="flabel"><span class="eyebrow">Description</span><input class="field" id="dgDesc" value="'+esc(g?g.description||"":"")+'" placeholder="What belongs in this group" /></label>'+
+  '<label class="flabel"><span class="eyebrow">Description</span><input class="field" id="dgDesc" value="'+esc(g?g.description:"")+'" placeholder="What belongs in this group" /></label>'+
   '<p class="eyebrow" style="margin:12px 0 6px">Members</p>'+
   (gEndpoints.length===0 ? '<p class="dim">No endpoints enrolled yet.</p>' :
     gEndpoints.map(function(ep){
-      var checked=g && (g.endpointIds||[]).indexOf(String(ep.id))>-1 ? " checked" : "";
+      var checked=g && g.endpointIds.indexOf(String(ep.id))>-1 ? " checked" : "";
       return '<label style="display:block;font-size:13.5px;padding:3px 0"><input type="checkbox" class="dgMember" value="'+esc(ep.id)+'"'+checked+' /> '+esc(apiName(ep))+' <span class="dim">· '+esc(apiOs(ep)||"—")+'</span></label>';
     }).join(""))+
   '<p class="err" id="dgErr" role="alert" style="display:none"></p>'+
-  '<div class="formfoot"><button type="button" class="btn-ghost" id="dgCancel">Cancel</button><button type="button" class="btn-primary" id="dgSave">Save draft group</button></div></div>';
+  '<div class="formfoot"><button type="button" class="btn-ghost" id="dgCancel">Cancel</button><button type="button" class="btn-primary" id="dgSave">Save '+(api?"group":"draft group")+'</button></div></div>';
   document.getElementById("dgCancel").addEventListener("click",function(){ host.innerHTML=""; });
   document.getElementById("dgSave").addEventListener("click",function(){
+    var btn=this;
     var name=document.getElementById("dgName").value.trim();
-    if(!name){ var er=document.getElementById("dgErr"); er.textContent="Give the group a name first."; er.style.display="block"; return; }
+    var desc=document.getElementById("dgDesc").value.trim();
+    var er=document.getElementById("dgErr");
+    if(!name){ er.textContent="Give the group a name first."; er.style.display="block"; return; }
     var ids=Array.prototype.slice.call(host.querySelectorAll(".dgMember:checked")).map(function(c){ return c.value; });
-    var gs=E.loadDraftGroups();
-    if(g){
-      g.name=name; g.description=document.getElementById("dgDesc").value.trim(); g.endpointIds=ids;
-    } else {
-      gs.push({ id: "dg-"+Date.now().toString(36), name: name, description: document.getElementById("dgDesc").value.trim(), endpointIds: ids, created_at: new Date().toISOString() });
+    if(!api){
+      var gs=E.loadDraftGroups();
+      if(g){
+        var dg=gs.filter(function(x){ return String(x.id)===g.id; })[0];
+        if(dg){ dg.name=name; dg.description=desc; dg.endpointIds=ids; }
+      } else {
+        gs.push({ id: "dg-"+Date.now().toString(36), name: name, description: desc, endpointIds: ids, created_at: new Date().toISOString() });
+      }
+      E.saveDraftGroups(gs);
+      renderGroupBody();
+      return;
     }
-    E.saveDraftGroups(gs);
-    renderGroupBody();
+    btn.disabled=true;
+    var call=g
+      ? E.updateEndpointGroup(g.id, { name:name, description:desc, endpoint_ids:ids })
+      : E.createEndpointGroup({ name:name, description:desc, endpoint_ids:ids });
+    call.then(function(){
+      return reloadGroups();
+    }).then(function(){
+      if(gGroupsError){ er.textContent="Saved, but reloading groups failed: "+gGroupsError; er.style.display="block"; btn.disabled=false; return; }
+      renderGroupBody();
+    }).catch(function(err){
+      btn.disabled=false;
+      er.textContent=E.errMessage(err); er.style.display="block";
+    });
   });
 }
 
+function policyGroups(){
+  var groups=currentGroups();
+  if(gState==="api"){
+    window.NULLEndpoints.loadDraftGroups().forEach(function(g){
+      groups.push({ id:String(g.id), name:g.name+" (draft)", description:g.description||"",
+                    endpointIds:(g.endpointIds||[]).map(String), saved:false });
+    });
+  }
+  return groups;
+}
 function renderPolicies(){
-  var E=window.NULLEndpoints;
-  var groups=E.loadDraftGroups();
+  var groups=policyGroups();
   var policies=loadPolicies();
-  var h='<p class="dim">Draft policies are stored in this browser only (localStorage key <span class="mono">null-itsm-endpoint-policies-v1</span>). There is no policy object in the API yet, so nothing here is enforced — a deployment schedule below is a plan, not a running schedule. Compliance numbers are computed from live findings for the policy\'s target group.</p>';
+  var h='<p class="dim">Draft policies are stored in this browser only (localStorage key <span class="mono">null-itsm-endpoint-policies-v1</span>). There is no policy object in the API yet, so nothing here is enforced: a deployment schedule below is a plan, not a running schedule. Compliance numbers are computed from loaded findings for the policy\'s target group.</p>';
   h+='<div style="margin:0 0 14px"><button type="button" class="btn-primary" id="newPolBtn">+ New draft policy</button></div>';
   h+='<div id="polForm"></div>';
   if(policies.length===0){
     h+='<div class="empty">No draft policies yet.</div>';
   }
   policies.forEach(function(p){
-    var g=groups.filter(function(x){ return String(x.id)===String(p.group_id); })[0];
-    var members=g ? gEndpoints.filter(function(ep){ return (g.endpointIds||[]).indexOf(String(ep.id))>-1; }) : [];
+    var g=groups.filter(function(x){ return x.id===String(p.group_id); })[0];
+    var members=g ? groupMembers(g) : [];
     var s=groupStats(members);
     h+='<div class="groupcard"><h2>'+esc(p.name)+' <span class="dim" style="font-weight:400">· draft, browser-local</span></h2>'+
     '<p style="margin:4px 0">'+esc(p.description||"")+'</p>'+
@@ -716,12 +797,11 @@ function renderPolicies(){
   });
 }
 function openPolicyForm(){
-  var E=window.NULLEndpoints;
-  var groups=E.loadDraftGroups();
+  var groups=policyGroups();
   var host=document.getElementById("polForm");
   host.innerHTML='<div class="epanel"><h2 style="margin-top:0">New draft policy</h2>'+
   '<label class="flabel"><span class="eyebrow">Policy name</span><input class="field" id="dpName" placeholder="e.g. Monthly patch window" /></label>'+
-  '<label class="flabel"><span class="eyebrow">Target draft group</span><select class="field" id="dpGroup">'+groups.map(function(g){ return '<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>'; }).join("")+'</select></label>'+
+  '<label class="flabel"><span class="eyebrow">Target group</span><select class="field" id="dpGroup">'+groups.map(function(g){ return '<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>'; }).join("")+'</select></label>'+
   '<label class="flabel"><span class="eyebrow">Schedule</span><input class="field" id="dpSched" placeholder="e.g. First Tuesday monthly" /></label>'+
   '<label class="flabel"><span class="eyebrow">Maintenance window</span><input class="field" id="dpWin" placeholder="e.g. 02:00–04:00 America/Detroit" /></label>'+
   '<p class="err" id="dpErr" role="alert" style="display:none"></p>'+
@@ -730,7 +810,7 @@ function openPolicyForm(){
   document.getElementById("dpSave").addEventListener("click",function(){
     var name=document.getElementById("dpName").value.trim();
     if(!name){ var er=document.getElementById("dpErr"); er.textContent="Give the policy a name first."; er.style.display="block"; return; }
-    if(groups.length===0){ var er2=document.getElementById("dpErr"); er2.textContent="Create a draft group first — a policy needs a target."; er2.style.display="block"; return; }
+    if(groups.length===0){ var er2=document.getElementById("dpErr"); er2.textContent="Create a group first: a policy needs a target."; er2.style.display="block"; return; }
     var ps=loadPolicies();
     ps.push({ id: "dp-"+Date.now().toString(36), name: name, group_id: document.getElementById("dpGroup").value, schedule: document.getElementById("dpSched").value.trim(), window: document.getElementById("dpWin").value.trim(), description: "", created_at: new Date().toISOString() });
     savePolicies(ps);
@@ -741,7 +821,7 @@ function openPolicyForm(){
 function renderGroupBody(){
   var host=document.getElementById("groupBody");
   if(groupTab==="derived") host.innerHTML=renderDerived();
-  else if(groupTab==="draft") renderDrafts();
+  else if(groupTab==="draft") renderSaved();
   else renderPolicies();
 }
 
@@ -761,7 +841,9 @@ var grBootTries = 0;
       Promise.all([
         keep(E.listEndpoints()),
         keep(E.listPatchFindings()),
-        keep(E.listVulnFindings())
+        keep(E.listVulnFindings()),
+        E.listEndpointGroups().then(function(rows){ gGroups=rows||[]; gGroupsError=null; })
+          .catch(function(err){ gGroups=[]; gGroupsError=E.errMessage(err); })
       ]).then(function(res){
         gLoadFailed=failed;
         if(res[0]) gEndpoints=res[0];
@@ -775,7 +857,7 @@ var grBootTries = 0;
     } else {
       gState=state;
       /* Demo: the two real devices, from the same record as the
-         Endpoints page. Derived groups only; drafts still work.
+         Endpoints page. Derived groups plus browser-local drafts.
          No check-in time is fabricated for the demo record. */
       gEndpoints=[
         {id:"demo-mac", hostname:"Jamiahs-MacBook-Air-2", display_name:"MacBook Air", os_name:"macOS", os_version:"26.6.2", status:"enrolled", last_seen_at:null, ip_address:null, agent_version:null},

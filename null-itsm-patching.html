@@ -221,6 +221,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
     </div>
 
     <div class="pw-banner" id="modeBanner" hidden></div>
+    <div id="macAnnouncement"></div>
 
     <!-- ============ OVERVIEW ============ -->
     <section class="pw-view" data-view="overview" aria-label="Patching overview">
@@ -256,7 +257,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
             <button type="button" class="qa-btn" data-qa="approve">Approve Patches <span class="qa-count" id="qaApproveCount" hidden></span></button>
             <button type="button" class="qa-btn" data-qa="deploy">New Deployment</button>
             <button type="button" class="qa-btn" data-qa="jobs">Deployment Jobs</button>
-            <button type="button" class="qa-btn" data-qa="policies">Patch Policies</button>
+            <button type="button" class="qa-btn" data-qa="policies">Deployment Policies</button>
             <button type="button" class="qa-btn" data-qa="windows">Maintenance Windows</button>
           </div>
         </section>
@@ -384,16 +385,37 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
       </section>
     </section>
 
-    <!-- ============ PATCH POLICIES (planned) ============ -->
-    <section class="pw-view" data-view="policies" hidden aria-label="Patch policies">
-      <div class="pw-view-head"><h2>Patch Policies</h2><p>Rules that would decide which patches deploy, to whom, and when. No policy backend exists yet.</p></div>
+    <!-- ============ DEPLOYMENT POLICIES ============ -->
+    <section class="pw-view" data-view="policies" hidden aria-label="Deployment policies">
+      <div class="pw-view-head"><h2>Deployment Policies</h2><p>How OS updates are delivered and enforced, per platform. Policies are stored in the NULL API and shared with your organization.</p></div>
       <div class="pw-planned">
-        <span class="pw-planned-tag">Planned, no backend yet</span>
-        <p style="margin:0">There is no patch-policy model, table, or endpoint in the API, so nothing on this page is enforced. A real policy backend would need scope, severity rules, auto-approval rules, and target groups. Until then, deployments are created by hand and approved by a person holding the patching:approve permission.</p>
-        <p style="margin:8px 0 0">The drafts below live in this browser only (localStorage key <span class="mono">null-itsm-endpoint-policies-v1</span>). They are not shared, not enforced server-side, and disappear if browser storage is cleared. Manage them on the <a href="null-itsm-endpoint-groups.html">Endpoint Groups page</a>.</p>
+        <span class="pw-planned-tag">Delivery not yet connected</span>
+        <p style="margin:0">A Mac policy records Declarative Device Management (DDM) as its delivery mechanism, and a Windows &amp; Linux policy records the NULL agent. NULL has no MDM or DDM enrollment channel yet and the agent has no OS-update enforcement job, so <b>no policy here delivers or enforces an update today</b>. The policy record, enforcement period, and notification setting are real and stored server-side; delivery is labelled not yet connected until those channels exist.</p>
       </div>
       <section class="pw-panel">
-        <div class="pw-panel-head"><div><h3>Browser Drafts</h3><p>Draft policies stored in this browser only. Not enforced.</p></div>
+        <div class="pw-panel-head"><div><h3 id="depPolHeading">Deployment Policies (0)</h3><p>Enforcement period defaults to 21 days and can be adjusted at any time. End users can be notified to close running applications before installation.</p></div>
+          <div class="pw-tools"><button type="button" class="null-btn-primary" id="btnNewDepPol">Create Policy</button></div>
+        </div>
+        <div id="depPolBody"><p class="pw-empty">Loading deployment policies…</p></div>
+        <form id="depPolForm" class="pw-form" style="margin-top:14px" hidden>
+          <div class="pw-form-row">
+            <label class="flabel"><span class="eyebrow">Policy name</span><input class="field" id="depPolName" placeholder="e.g. macOS updates" required /></label>
+            <label class="flabel"><span class="eyebrow">Platform</span><select class="field" id="depPolPlatform"><option value="windows_linux">Windows &amp; Linux</option><option value="macos">Mac</option></select></label>
+            <label class="flabel"><span class="eyebrow">Enforcement period (days)</span><input class="field" id="depPolDays" type="number" min="1" max="365" value="21" required /></label>
+            <label class="flabel"><span class="eyebrow">Target endpoint group</span><select class="field" id="depPolGroup"><option value="">No target group</option></select></label>
+          </div>
+          <div class="pw-form-row">
+            <label class="flabel"><span class="eyebrow">Description</span><input class="field" id="depPolDesc" placeholder="What this policy covers" /></label>
+            <label style="display:block;font-size:13.5px;padding:3px 0"><input type="checkbox" id="depPolNotify" checked /> Notify end users to close running applications before installation</label>
+            <label style="display:block;font-size:13.5px;padding:3px 0"><input type="checkbox" id="depPolActive" checked /> Policy is active</label>
+          </div>
+          <p class="pw-note" id="depPolDeliveryNote"></p>
+          <p class="err" id="depPolErr" role="alert" style="display:none"></p>
+          <div class="formfoot"><button type="button" class="null-btn-ghost" id="depPolCancel">Cancel</button><button type="submit" class="null-btn-primary" id="depPolSave">Save policy</button></div>
+        </form>
+      </section>
+      <section class="pw-panel" style="margin-top:16px">
+        <div class="pw-panel-head"><div><h3>Browser Drafts</h3><p>Older draft policies stored in this browser only (localStorage key <span class="mono">null-itsm-endpoint-policies-v1</span>). Not shared, not enforced. Manage them on the <a href="null-itsm-endpoint-groups.html">Endpoint Groups page</a>.</p></div>
           <div class="pw-tools"><span class="jobs-count" id="policyDraftCount">0 drafts in this browser</span></div>
         </div>
         <div class="table-wrap"><table class="pw-table" aria-label="Draft patch policies">
@@ -464,10 +486,10 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
           { label: 'Missing Patches', href: '#view-findings' },
           { label: 'Patch Catalog', href: '#view-catalog' },
           { label: 'Deployments', href: '#view-deployments' },
-          { label: 'Application Distribution', href: '#view-applications' }
+          { label: 'Application Distribution', href: '#view-applications' },
+          { label: 'Deployment Policies', href: '#view-policies' }
         ] },
         { section: 'Planned', items: [
-          { label: 'Patch Policies', href: '#view-policies' },
           { label: 'Maintenance Windows', href: '#view-windows' },
           { label: 'Reboot Policy', href: '#view-reboot' }
         ] }
