@@ -227,7 +227,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       </div>
     </header>
     <div class="body">
-      <p class="panel-note">Dashboards hold widgets that count live tickets, vulnerabilities, and endpoints. Numbers are computed when a dashboard opens, never stored. One dashboard can be the organization default.</p>
+      <p class="panel-note">Dashboards hold widgets that count live tickets, vulnerabilities, endpoints, patch findings, patch deployments, app deployments, and misconfiguration findings. Numbers are computed when a dashboard opens, never stored. One dashboard can be the organization default.</p>
       <div id="dashboardsBody"></div>
     </div>
   </section>
@@ -256,6 +256,10 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
           <option value="tickets">Tickets</option>
           <option value="vulnerabilities">Vulnerabilities</option>
           <option value="endpoints">Endpoints</option>
+          <option value="patch_findings">Patch findings</option>
+          <option value="patch_deployments">Patch deployments</option>
+          <option value="app_deployments">App deployments</option>
+          <option value="misconfig_findings">Misconfiguration findings</option>
         </select>
         <input class="field" id="rpSearch" type="search" placeholder="Search reports" aria-label="Search reports" />
         <button type="button" class="btn btn-primary" data-rep-manage id="newReportBtn">New report</button>
@@ -447,7 +451,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   var editorFilters = [];
   var pendingConfirm = null;
 
-  var ENTITY_LABEL = { tickets: "Tickets", vulnerabilities: "Vulnerabilities", endpoints: "Endpoints" };
+  var ENTITY_LABEL = { tickets: "Tickets", vulnerabilities: "Vulnerabilities", endpoints: "Endpoints", patch_findings: "Patch findings", patch_deployments: "Patch deployments", app_deployments: "App deployments", misconfig_findings: "Misconfiguration findings" };
   var CRON_PRESETS = {
     "0 9 * * *": "Daily at 09:00 UTC",
     "0 9 * * 1-5": "Weekdays at 09:00 UTC",
@@ -582,7 +586,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     if (!rows.length) {
       $("dashboardsBody").innerHTML = emptyRow(data.dashboards.length
         ? "No dashboards match this search."
-        : "No dashboards in this organization. Create a dashboard, then add widgets that count live tickets, vulnerabilities, or endpoints.");
+        : "No dashboards in this organization. Create a dashboard, then add widgets that count live tickets, vulnerabilities, endpoints, patch findings, patch deployments, app deployments, or misconfiguration findings.");
       return;
     }
     $("dashboardsBody").innerHTML = tableHtml(

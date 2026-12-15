@@ -488,7 +488,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       </section>
 
       <section class="kpi-grid" aria-label="Knowledge base figures">
-<div class="kpi"><div class="k-label">Published Articles</div><div class="k-row"><div><span class="k-value" id="kpiPublished">0</span> </div></div></div><div class="kpi"><div class="k-label">Views (30 days)</div><div class="k-row"><div><span class="k-value" id="kpiViews">0</span> </div></div></div><div class="kpi"><div class="k-label">Helpful Rate</div><div class="k-row"><div><span class="k-value" id="kpiHelpful">&mdash;</span> </div></div></div><div class="kpi"><div class="k-label">Open Feedback</div><div class="k-row"><div><span class="k-value" id="kpiFeedback">0</span> </div></div></div>
+<div class="kpi"><div class="k-label">Published Articles</div><div class="k-row"><div><span class="k-value" id="kpiPublished">0</span> </div></div></div><div class="kpi"><div class="k-label">Views (30 days)</div><div class="k-row"><div><span class="k-value" id="kpiViews">0</span> </div></div></div><div class="kpi"><div class="k-label">Helpful Rate</div><div class="k-row"><div><span class="k-value" id="kpiHelpful">&mdash;</span> </div></div></div><div class="kpi"><div class="k-label">Feedback Recorded</div><div class="k-row"><div><span class="k-value" id="kpiFeedback">0</span> </div></div></div>
       </section>
 
       <div class="kb-searchrow">
@@ -526,6 +526,12 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <section class="panel" aria-label="Top searches">
             <div class="panel-head"><div><h3>Top Searches</h3><p id="topSearchSub">Loading top searches…</p></div></div>
             <div style="padding:14px 18px"><div class="chip-row" id="topSearches">
+<p class="pop-empty">Loading…</p>
+            </div></div>
+          </section>
+          <section class="panel" aria-label="Knowledge gaps">
+            <div class="panel-head"><div><h3>Knowledge Gaps</h3><p id="kbGapSub">Loading knowledge gaps…</p></div></div>
+            <div style="padding:14px 18px"><div class="chip-row" id="knowledgeGaps">
 <p class="pop-empty">Loading…</p>
             </div></div>
           </section>
@@ -586,7 +592,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     return {
       id: a.id, slug: a.slug, title: a.title, cat: a.category || "General",
       status: a.status === "published" ? "Published" : a.status === "archived" ? "Archived" : "Draft",
-      statusKey: a.status, views: a.view_count || 0, helpful: 0,
+      statusKey: a.status, views: a.view_count || 0,
+      helpful: a.helpful_count || 0, notHelpful: a.not_helpful_count || 0,
+      hasFeedbackCounts: typeof a.helpful_count === 'number',
       summary: String(a.body || "").replace(/\s+/g, " ").slice(0, 160),
       body: String(a.body || "").split(/\n{2,}/).filter(Boolean),
       updated: (function () {
@@ -644,10 +652,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var drafts=ALL_ARTICLES.filter(function(a){ return a.statusKey==='draft'; }).length;
     set('kpiPublished', published);
     set('kpiViews', views.toLocaleString());
-    /* No aggregate feedback endpoint exists, so these stay honest
-       placeholders instead of invented rates. */
-    set('kpiHelpful', '\u2014');
-    set('kpiFeedback', '\u2014');
+    /* Helpful rate and feedback total come from the per-article
+       counts the backend aggregates. Until live articles load
+       (and in demo mode) they stay honest placeholders. */
+    if(apiMode && kbLoaded){
+      var helpfulN = ALL_ARTICLES.reduce(function(s,a){ return s+(a.helpful||0); },0);
+      var feedbackN = helpfulN + ALL_ARTICLES.reduce(function(s,a){ return s+(a.notHelpful||0); },0);
+      set('kpiHelpful', feedbackN ? Math.round(100 * helpfulN / feedbackN) + '%' : '\u2014');
+      set('kpiFeedback', feedbackN.toLocaleString());
+    } else {
+      set('kpiHelpful', '\u2014');
+      set('kpiFeedback', '\u2014');
+    }
     set('kbCountPill', kbLoaded || !apiMode && kbState !== 'loading' ? ALL_ARTICLES.length : '…');
     var dot = document.getElementById('kbModeDot');
     if(dot) dot.style.background = (apiMode && kbLoaded && !kbLoadError) ? 'var(--green)' : 'var(--muted,#8a8a8a)';
@@ -711,6 +727,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         '<div class="kb-top"><span class="kb-cat">' + esc(a.cat) + '</span><span class="kb-id">' + esc(a.slug || "") + '</span></div>' +
         '<h3>' + esc(a.title) + '</h3><p>' + esc(a.summary) + '</p>' +
         '<div class="kb-meta"><span>' + esc(a.status) + '</span><span>' + (a.views||0).toLocaleString() + ' views</span>' +
+        (((a.helpful||0) + (a.notHelpful||0)) > 0 ? '<span>' + (a.helpful||0).toLocaleString() + ' helpful</span>' : '') +
         (a.updated ? '<span>Updated ' + esc(a.updated) + '</span>' : '') + '</div>' +
         '<span class="kb-open">Read article</span></article>';
     }).join('');
@@ -812,6 +829,42 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         esc(window.NULLTickets.errMessage(err)) + '</p>';
     });
   }
+  function renderKnowledgeGaps(rows){
+    var box = document.getElementById('knowledgeGaps');
+    var sub = document.getElementById('kbGapSub');
+    if(!box) return;
+    rows = rows || [];
+    if(sub) sub.textContent = rows.length
+      ? 'Searches that found nothing, or almost nothing, last 30 days. Select one to search again.'
+      : 'No zero-result searches recorded yet.';
+    box.innerHTML = rows.length ? rows.map(function(r){
+      var n = r.bucket === 'low' ? (r.low_result_count||0) : (r.count||0);
+      var label = r.bucket === 'low'
+        ? n.toLocaleString() + ' low-result'
+        : n.toLocaleString() + ' with no results';
+      var when = r.last_searched_at ? new Date(r.last_searched_at) : null;
+      var title = label + (when && !isNaN(when.getTime())
+        ? ', last searched ' + when.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+        : '');
+      return '<button type="button" class="top-chip" data-q="' + esc(r.query) + '" title="' + esc(title) + '">' +
+        esc(r.query) + ' <span class="c-count">' + esc(label) + '</span></button>';
+    }).join('') : '<p class="pop-empty">No zero-result searches recorded yet.</p>';
+  }
+  function loadKnowledgeGaps(){
+    var box = document.getElementById('knowledgeGaps');
+    var sub = document.getElementById('kbGapSub');
+    if(!apiMode || !window.NULLTickets.knowledgeGaps){
+      if(sub) sub.textContent = kbState === 'loading' ? 'Loading knowledge gaps…'
+        : 'Knowledge gaps are recorded by the live backend. The demo knowledge base records none.';
+      if(box && kbState !== 'loading') box.innerHTML = '<p class="pop-empty">No zero-result searches recorded yet in demo mode. Knowledge gaps are recorded by the live backend.</p>';
+      return;
+    }
+    window.NULLTickets.knowledgeGaps().then(renderKnowledgeGaps).catch(function(err){
+      if(sub) sub.textContent = 'Knowledge gaps could not be loaded.';
+      if(box) box.innerHTML = '<p class="pop-empty">Knowledge gaps could not be loaded: ' +
+        esc(window.NULLTickets.errMessage(err)) + '</p>';
+    });
+  }
   function runSearch(){
     if(!apiMode){ applyFilter(); return Promise.resolve(ARTICLES.length); }
     var seq = ++searchSeq;
@@ -827,7 +880,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       markStale('kbGrid', false);
       ARTICLES = (rows || []).map(mapArticle);
       renderCards();
-      if(q) loadTopSearches();
+      if(q){ loadTopSearches(); loadKnowledgeGaps(); }
       return ARTICLES.length;
     }).catch(function(err){
       if(seq === searchSeq){
@@ -866,6 +919,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     setCat(''); kbSearch.value = ''; shellQuery = ''; statusFilter=''; if(tagInput) tagInput.value=''; runSearch(); scrollToGrid();
   });
   document.getElementById('popViewAll').addEventListener('click', function(){ setCat(''); kbSearch.value=''; shellQuery=''; statusFilter=''; if(tagInput) tagInput.value=''; runSearch(); scrollToGrid(); });
+  function gapChipSearch(ev){
+    var chip = ev.target.closest ? ev.target.closest('.top-chip') : null;
+    if(!chip) return;
+    var q = chip.getAttribute('data-q') || '';
+    kbSearch.value = q; shellQuery = q;
+    setCat(''); statusFilter = ''; if(tagInput) tagInput.value = ''; runSearch(); scrollToGrid();
+  }
+  document.getElementById('knowledgeGaps').addEventListener('click', gapChipSearch);
   document.getElementById('topSearches').addEventListener('click', function(ev){
     var chip = ev.target.closest ? ev.target.closest('.top-chip') : null;
     if(!chip) return;
@@ -985,7 +1046,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       });
       rel.appendChild(pub);
     }
-    document.getElementById('helpCount').textContent = '';
+    renderHelpCount(a);
     document.getElementById('helpYes').classList.remove('picked');
     document.getElementById('helpNo').classList.remove('picked');
     reader.classList.add('open'); rScrim.classList.add('show');
@@ -993,6 +1054,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       /* GET increments the view count on the backend. */
       window.NULLTickets.getArticle(a.id).then(function(fresh){
         a.views = fresh.view_count || a.views;
+        if(typeof fresh.helpful_count === 'number'){
+          a.helpful = fresh.helpful_count; a.notHelpful = fresh.not_helpful_count || 0;
+          a.hasFeedbackCounts = true;
+          ALL_ARTICLES.forEach(function(x){
+            if(x.id === a.id){ x.helpful = a.helpful; x.notHelpful = a.notHelpful; x.hasFeedbackCounts = true; }
+          });
+          if(current && current.id === a.id) renderHelpCount(a);
+        }
         document.getElementById('rMeta').textContent = 'Updated ' + a.updated + ' · ' + a.views.toLocaleString() + ' views · ' + a.status;
         updateFigures();
       }).catch(function(err){
@@ -1000,6 +1069,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           ' views (may be stale: the view count could not be refreshed) · ' + a.status;
       });
     }
+  }
+  function renderHelpCount(a){
+    var el = document.getElementById('helpCount');
+    if(!el) return;
+    if(!apiMode || !a || !a.hasFeedbackCounts){ el.textContent = ''; return; }
+    var h = a.helpful || 0, nh = a.notHelpful || 0;
+    el.textContent = (h + nh) === 0 ? 'No feedback yet.'
+      : h.toLocaleString() + ' helpful, ' + nh.toLocaleString() + ' not helpful';
   }
   function closeReader(){ reader.classList.remove('open'); rScrim.classList.remove('show'); }
   document.getElementById('readerClose').addEventListener('click', closeReader);
@@ -1018,8 +1095,22 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       return;
     }
     yes.disabled = true; no.disabled = true;
+    var target = current;
     window.NULLTickets.articleFeedback(current.id, helpful, '').then(function(){
       yes.disabled = false; no.disabled = false;
+      if(target.hasFeedbackCounts){
+        if(helpful) target.helpful = (target.helpful || 0) + 1;
+        else target.notHelpful = (target.notHelpful || 0) + 1;
+        ALL_ARTICLES.forEach(function(x){
+          if(x.id === target.id && x !== target){
+            if(helpful) x.helpful = (x.helpful || 0) + 1;
+            else x.notHelpful = (x.notHelpful || 0) + 1;
+            x.hasFeedbackCounts = true;
+          }
+        });
+        if(current && current.id === target.id) renderHelpCount(target);
+        updateFigures();
+      }
       show('Thanks: your feedback was recorded for this article.');
     }).catch(function(err){
       yes.disabled = false; no.disabled = false;
@@ -1096,6 +1187,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           renderCards();
         }).catch(function(err){ show('Your identity could not be loaded: ' + window.NULLTickets.errMessage(err)); });
         loadTopSearches();
+        loadKnowledgeGaps();
         loadArticles().catch(function(err){
           show('Could not load articles: ' + window.NULLTickets.errMessage(err));
         });
@@ -1104,6 +1196,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         if(st === 'signedout') window.NULLTickets.showApiBanner('signedout');
         renderCards();
         loadTopSearches();
+        loadKnowledgeGaps();
       }
     });
   })();

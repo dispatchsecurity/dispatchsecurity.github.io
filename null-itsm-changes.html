@@ -174,6 +174,16 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   .row-action{font-size:12px;font-weight:600;color:var(--accent-deep);padding:6px 4px;white-space:nowrap}
   .row-action:hover{text-decoration:underline}
   .empty{border:1px dashed var(--border);padding:32px 16px;text-align:center;font-size:14px;color:var(--dim);background:var(--surface)}
+  /* ---------- window conflicts (warning only) ---------- */
+  .conflict-panel{border:1px solid var(--border);border-left:3px solid var(--accent);background:var(--surface);padding:12px 14px;margin-bottom:16px}
+  .conflict-panel.has-conflicts{border-left-color:#b92d38}
+  .conflict-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .conflict-head h2{font-size:14px;font-weight:700;margin:0}
+  .conflict-count{display:inline-block;border-radius:3px;padding:2px 8px;font-size:11px;font-weight:700;background:#b92d38;color:#f4eee0}
+  .conflict-note{font-size:12.5px;color:var(--dim);margin:6px 0 0;line-height:1.5}
+  .conflict-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+  .conflict-list li{font-size:13px;line-height:1.5;border-top:1px solid var(--border);padding-top:8px}
+  .conflict-badge{display:inline-block;border-radius:3px;padding:2px 8px;font-size:11px;font-weight:700;background:#b92d38;color:#f4eee0;margin-left:8px;vertical-align:middle}
   .tablefoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;font-size:12.5px;color:var(--dim)}
   .pager{display:flex;gap:4px;align-items:center}
   .pager button{min-width:32px;min-height:32px;padding:4px 8px;border-radius:3px;font-size:13px;color:var(--text)}
@@ -386,6 +396,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       </div>
 
       <p class="screen-note" id="chPermNote" role="status" aria-live="polite" hidden></p>
+      <section class="conflict-panel" id="conflict-panel" aria-label="Change window conflicts"></section>
       <div class="tabs" role="tablist" aria-label="Change views" id="tabs"></div>
 
       <div id="table-region" role="tabpanel"></div>
@@ -677,6 +688,12 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   var permsKnown = false, canCreate = false, canExecute = false, canApprove = false;
   var apiChangesRaw = [];    /* ChangeOut[] in API mode, for id lookup by number */
   var apiMyId = null;        /* signed-in user id, for pending-approval row actions */
+  /* Window conflicts (warning only, never blocking). Demo changes
+     carry no implementation windows, so demo mode shows no pairs
+     rather than inventing them; API mode fills this from
+     GET /changes/conflicts on every apiLoad. */
+  var conflictState = {mode:"demo", pairs:[], error:""};
+  var conflictRefs = {};     /* change number -> true, for row badges */
 
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
@@ -709,10 +726,45 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     }).join("");
   }
 
+  function conflictChangeHTML(ch){
+    return '<a class="ref" href="null-itsm-ticket-detail.html?type=change&id='+encodeURIComponent(ch.number)+'">'+esc(ch.number)+'</a> '+
+      esc(ch.title)+' <span class="dim">('+(STATUS_LABEL[ch.status] || esc(ch.status))+', '+esc(fmtWhen(ch.implementation_window_start))+' to '+esc(fmtWhen(ch.implementation_window_end))+')</span>';
+  }
+  function renderConflicts(){
+    var panel = document.getElementById("conflict-panel");
+    if(!panel) return;
+    var pairs = conflictState.pairs || [];
+    panel.className = "conflict-panel" + (conflictState.mode === "ready" && pairs.length ? " has-conflicts" : "");
+    var head = '<div class="conflict-head"><h2>Window conflicts</h2>' +
+      (conflictState.mode === "ready" && pairs.length
+        ? '<span class="conflict-count">'+pairs.length+(pairs.length === 1 ? " conflict" : " conflicts")+'</span>' : "") +
+      '</div>';
+    var note = '<p class="conflict-note">Overlapping implementation windows among changes pending approval, approved, scheduled, or implementing. Conflicts are warnings only: they do not block approval, scheduling, or execution.</p>';
+    var body = "";
+    if(conflictState.mode === "demo"){
+      body = '<p class="conflict-note">Conflict detection runs against live implementation windows. Demo changes have no implementation windows, so no conflicts are shown here.</p>';
+    } else if(conflictState.mode === "loading"){
+      body = '<p class="conflict-note">Checking for overlapping implementation windows...</p>';
+    } else if(conflictState.mode === "error"){
+      body = '<p class="conflict-note">Conflicts could not be checked: '+esc(conflictState.error)+' That does not mean there are no conflicts.</p>';
+    } else if(!pairs.length){
+      body = '<p class="conflict-note">No conflicts detected. No active changes have overlapping implementation windows.</p>';
+    } else {
+      body = '<ul class="conflict-list">' + pairs.map(function(p){
+        var mins = Math.round(Number(p.overlap_minutes) || 0);
+        return '<li>'+conflictChangeHTML(p.change_a)+' overlaps '+conflictChangeHTML(p.change_b)+
+          '<br><span class="dim">Overlap: '+esc(fmtWhen(p.overlap_start))+' to '+esc(fmtWhen(p.overlap_end))+
+          ' ('+mins+(mins === 1 ? " minute" : " minutes")+').</span></li>';
+      }).join("") + '</ul>';
+    }
+    panel.innerHTML = head + note + body;
+  }
+
   var PAGE_SIZE = 10;
   var page = 1;
   function render(){
     renderTabs();
+    renderConflicts();
     var allRows = visible();
     var pages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
     if(page > pages) page = pages;
@@ -747,7 +799,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           if(canCancel(c)) acts += ' <button type="button" class="row-action" data-cancel="'+esc(c.ref)+'">Cancel</button>';
           return '<tr>'+
             '<td data-label="#"><a class="ref" href="null-itsm-ticket-detail.html?type=change&id='+encodeURIComponent(c.ref)+'">'+esc(c.ref)+'</a></td>'+
-            '<td data-label="Title" class="title-cell">'+esc(c.title)+'</td>'+
+            '<td data-label="Title" class="title-cell">'+esc(c.title)+(conflictRefs[c.ref] ? '<span class="conflict-badge">Conflict</span>' : '')+'</td>'+
             '<td data-label="Risk"><span class="chip risk-'+esc(c.risk)+'">'+esc(c.risk)+'</span></td>'+
             '<td data-label="Type" class="nowrap">'+esc(c.type)+'</td>'+
             '<td data-label="Status"><span class="chip st-'+esc(c.status)+'">'+STATUS_LABEL[c.status]+'</span></td>'+
@@ -1174,9 +1226,43 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if (window.NULLTickets && window.NULLTickets.markStale) window.NULLTickets.markStale(id, state);
   }
   var changesSeq = 0;
+  function apiLoadConflicts(seq){
+    /* Page-owned call through the shared client's generic request(),
+       same auth and error handling as every other call on the page.
+       A failed check is shown as unchecked, never as no conflicts,
+       and it never blocks the change list itself. */
+    var c = (window.NULLApi && typeof window.NULLApi.getClient === "function") ? window.NULLApi.getClient() : null;
+    if(!c || typeof c.request !== "function"){
+      conflictState = {mode:"error", pairs:[], error:"API client is not available."};
+      conflictRefs = {};
+      renderConflicts();
+      return;
+    }
+    if(conflictState.mode !== "ready"){
+      conflictState = {mode:"loading", pairs:[], error:""};
+      renderConflicts();
+    }
+    c.request("/api/v1/changes/conflicts", {}).then(function(rows){
+      if(seq !== changesSeq) return;
+      var pairs = Array.isArray(rows) ? rows : [];
+      conflictState = {mode:"ready", pairs:pairs, error:""};
+      conflictRefs = {};
+      pairs.forEach(function(p){
+        if(p.change_a) conflictRefs[p.change_a.number] = true;
+        if(p.change_b) conflictRefs[p.change_b.number] = true;
+      });
+      render();
+    }).catch(function(err){
+      if(seq !== changesSeq) return;
+      conflictState = {mode:"error", pairs:[], error:window.NULLTickets.errMessage(err)};
+      conflictRefs = {};
+      render();
+    });
+  }
   function apiLoad(){
     var T = window.NULLTickets;
     var seq = ++changesSeq;
+    apiLoadConflicts(seq);
     markStale("table-region", true);
     return T.listChanges().then(function(rows){
       if(seq !== changesSeq) return;
