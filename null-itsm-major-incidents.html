@@ -119,6 +119,14 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   .pill.inactive{color:var(--dim)}
   .pill.pri-critical{color:var(--red);border-color:var(--red)}
   .pill.pri-high{color:var(--amber-ink);border-color:var(--gold)}
+  .pill.pir-draft{border-color:var(--sakura);color:var(--text)}
+  .pill.pir-in_review{color:var(--amber-ink);border-color:var(--gold);background:var(--amber-bg)}
+  .pill.pir-completed{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-soft)}
+  .badge-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .form-err{color:var(--red);font-size:13px;margin:8px 0 0}
+  .pir-action-row{display:grid;grid-template-columns:2fr 1.4fr 150px 120px auto;gap:8px;margin-bottom:8px;align-items:end}
+  .pir-action-row .form-field{min-width:0}
+  @media(max-width:820px){.pir-action-row{grid-template-columns:1fr}}
   .empty{color:var(--dim);padding:18px 10px;text-align:left}
   .row-actions{display:flex;gap:6px;flex-wrap:wrap}
   a.ticket-link{color:var(--accent-deep);font-weight:600;text-decoration:none}
@@ -264,6 +272,65 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     </div>
   </section>
 
+  <section class="panel" id="panel-children-pir">
+    <header>
+      <div>
+        <p class="eyebrow">Coordination</p>
+        <h2>Child tickets and post-incident review</h2>
+      </div>
+      <div class="toolbar"><span class="cell-sub" id="childrenPirFor"></span></div>
+    </header>
+    <div class="body">
+      <h3 class="detail-h" style="margin-top:4px">Child tickets</h3>
+      <p class="panel-note">Tickets linked to the selected major incident as children. Linking or unlinking a ticket here does not change that ticket's status.</p>
+      <div id="childrenBody"></div>
+      <div id="childComposer" hidden>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="form-field"><label for="childTicket">Ticket to link</label>
+            <select class="field" id="childTicket"></select>
+            <div class="hint" id="childTicketHint">The source ticket and tickets already linked as children are not listed.</div></div>
+          <div class="form-field"><label for="childTicketId">Or paste a ticket UUID</label>
+            <input class="field" id="childTicketId" autocomplete="off" spellcheck="false" placeholder="Ticket UUID" />
+            <div class="hint">Use this for a ticket that is not in the picker. If filled in, it is used instead of the picker.</div></div>
+        </div>
+        <div class="toolbar" style="margin-top:8px">
+          <button type="button" class="btn btn-small" id="childLinkSave">Link ticket</button>
+        </div>
+        <p class="form-err" role="alert" id="childFormErr" hidden></p>
+      </div>
+
+      <h3 class="detail-h">Post-incident review</h3>
+      <p class="panel-note">The review record for the selected major incident: root cause, impact, timeline, and follow-up action items. A completed review shows when it was completed.</p>
+      <div id="pirBody"></div>
+      <div id="pirForm" hidden>
+        <div class="form-grid" style="margin-top:10px">
+          <div class="form-field"><label for="pirStatus">Review status</label>
+            <select class="field" id="pirStatus">
+              <option value="draft">Draft</option>
+              <option value="in_review">In review</option>
+              <option value="completed">Completed</option>
+            </select>
+            <div class="hint">The server decides which status moves are allowed and refuses the rest.</div></div>
+          <div class="form-field full"><label for="pirRootCause">Root cause</label>
+            <textarea class="field" id="pirRootCause" rows="3" placeholder="What caused the incident"></textarea></div>
+          <div class="form-field full"><label for="pirImpact">Impact summary</label>
+            <textarea class="field" id="pirImpact" rows="3" placeholder="Who and what was affected, and for how long"></textarea></div>
+          <div class="form-field full"><label for="pirTimeline">Timeline</label>
+            <textarea class="field" id="pirTimeline" rows="4" placeholder="Key events in order, with times"></textarea></div>
+        </div>
+        <h4 class="detail-h" style="font-size:13px">Action items</h4>
+        <p class="panel-note">Follow-up work from the review. Owner is an optional user UUID: leave it blank if unassigned. An existing owner stays unless you change or clear it.</p>
+        <div id="pirActionItems"></div>
+        <div class="toolbar" style="margin-top:8px">
+          <button type="button" class="btn btn-small" id="pirAddAction">Add action item</button>
+          <button type="button" class="btn btn-small" id="pirCancel">Cancel</button>
+          <button type="button" class="btn btn-primary btn-small" id="pirSave">Save post-incident review</button>
+        </div>
+        <p class="form-err" role="alert" id="pirFormErr" hidden></p>
+      </div>
+    </div>
+  </section>
+
   <p class="page-foot">NULL ITSM: Major Incidents</p>
 </main>
 
@@ -325,7 +392,15 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   }
   var data = { incidents: [], tickets: [], problems: [], changes: [], truncated: false, cap: 10000 };
   var selectedId = null;
-  var detail = { notes: [], attachments: [], links: null, errors: {} };
+  function freshDetail() {
+    return { notes: [], attachments: [], links: null, errors: {},
+      children: null, childrenLoading: true, pir: undefined, pirLoading: true };
+  }
+  var detail = freshDetail();
+  var pirFormVisible = false;
+  var pirFormFor = null;
+  var pirDirty = false;
+  var permsState = "loading"; /* loading | ready | failed */
   var editingId = null;
   var ACTIVE = { declared: 1, investigating: 1, mitigating: 1 };
   var TRANSITIONS = {
@@ -339,6 +414,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     declared: "Declared", investigating: "Investigating", mitigating: "Mitigating",
     resolved: "Resolved", closed: "Closed"
   };
+  var PIR_LABEL = { draft: "Draft", in_review: "In review", completed: "Completed" };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -394,6 +470,34 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     var cls = st === "declared" ? "open" : st === "resolved" ? "resolved" :
       (st === "investigating" || st === "mitigating") ? "acknowledged" : "inactive";
     return '<span class="pill ' + cls + '">' + esc(STATUS_LABEL[st] || cap(st)) + "</span>";
+  }
+  function pirPill(st) {
+    if (st === undefined) return '<span class="pill inactive pir-badge">PIR not reported</span>';
+    if (!st) return '<span class="pill inactive pir-badge">No PIR</span>';
+    return '<span class="pill pir-' + esc(st) + ' pir-badge">PIR: ' +
+      esc(PIR_LABEL[st] || cap(String(st).replace(/_/g, " "))) + "</span>";
+  }
+  function childBadge(inc) {
+    if (typeof inc.child_count !== "number") {
+      return '<span class="pill inactive child-count-badge">Child tickets not reported</span>';
+    }
+    return '<span class="pill default child-count-badge">' + esc(String(inc.child_count)) +
+      (inc.child_count === 1 ? " child ticket" : " child tickets") + "</span>";
+  }
+  function setFormErr(id, msg) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = msg || "";
+    el.hidden = !msg;
+  }
+  function writeErrText(err, action) {
+    var server = window.NULLTickets.errMessage(err);
+    var status = err && err.status ? Number(err.status) : null;
+    if (status === 403) {
+      return "You do not have permission to " + action +
+        ". This needs incident manage access (incidents:manage). Server said: " + server;
+    }
+    return server;
   }
   function byId(id) {
     return data.incidents.filter(function (i) { return i.id === id; })[0] || null;
@@ -467,7 +571,8 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       }
       return "<tr>" +
         '<td data-label="Incident"><div class="cell-main">' + esc(i.title) + "</div>" +
-          (i.summary ? '<div class="cell-sub">' + esc(i.summary) + "</div>" : "") + "</td>" +
+          (i.summary ? '<div class="cell-sub">' + esc(i.summary) + "</div>" : "") +
+          '<div class="badge-row">' + childBadge(i) + pirPill(i.pir_status) + "</div></td>" +
         '<td data-label="Severity">' + severityPill(i.severity) + "</td>" +
         '<td data-label="Status">' + statusPill(i.status) + "</td>" +
         '<td data-label="Source ticket">' + ticketLink(i.ticket_number, i.ticket_title) +
@@ -485,7 +590,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   function renderDetail() {
     var inc = selectedId ? byId(selectedId) : null;
     $("panel-detail").hidden = !inc;
-    if (!inc) return;
+    if (!inc) { renderChildrenPir(null); return; }
     $("detailTitle").textContent = inc.title;
     var actions = "";
     if (canManage) {
@@ -507,6 +612,8 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       '<div><p class="eyebrow">Started</p><p>' + esc(fmtTime(inc.started_at)) + "</p></div>" +
       '<div><p class="eyebrow">Resolved</p><p>' + esc(fmtTime(inc.resolved_at)) +
         ' <span class="cell-sub">(' + esc(durationText(inc)) + ")</span></p></div>" +
+      '<div><p class="eyebrow">Child tickets</p><p>' + childBadge(inc) + "</p></div>" +
+      '<div><p class="eyebrow">Post-incident review</p><p>' + pirPill(inc.pir_status) + "</p></div>" +
       "</div>" +
       '<p class="eyebrow">Summary</p><p>' + esc(inc.summary || "No summary recorded.") + "</p>";
 
@@ -572,6 +679,185 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     }
     $("linkComposer").hidden = !canLink;
     if (canLink) fillLinkTargets(inc);
+    renderChildrenPir(inc);
+  }
+
+  /* ---------- child tickets + post-incident review ----------
+     Direct requests through the shared client, reusing the exact
+     incidents base path the rest of this page uses
+     (/api/v1/problems/incidents/{id}/children and .../pir).
+     Demo, signed-out, and backend-down modes store nothing here
+     and invent no children or reviews. A PIR 404 is the empty
+     state, not an error. Linking never changes child status. */
+  function fillChildTargets(inc) {
+    var linked = {};
+    (detail.children || []).forEach(function (c) { linked[c.ticket_id] = 1; });
+    var available = data.tickets.filter(function (t) {
+      return t.id !== inc.ticket_id && !linked[t.id];
+    });
+    var prev = $("childTicket").value;
+    $("childTicket").innerHTML = available.length
+      ? available.map(function (t) {
+          return '<option value="' + esc(t.id) + '">' +
+            esc(t.number + ": " + t.title + " (" + t.status +
+              (t.priority ? ", " + t.priority : "") + ")") + "</option>";
+        }).join("")
+      : '<option value="">No loaded tickets available to link</option>';
+    if (prev && available.some(function (t) { return t.id === prev; })) {
+      $("childTicket").value = prev;
+    }
+    $("childTicketHint").textContent = data.truncated
+      ? "Showing the first " + data.cap + " visible tickets. The source ticket and tickets already linked as children are not listed. Paste a ticket UUID for a ticket outside the picker."
+      : "The source ticket and tickets already linked as children are not listed.";
+  }
+  function pirActionRowHtml(item) {
+    item = item || {};
+    var due = item.due_date ? String(item.due_date).slice(0, 10) : "";
+    return '<div class="pir-action-row">' +
+      '<div class="form-field"><label>Action item title</label>' +
+      '<input class="field pir-ai-title" aria-label="Action item title" value="' + esc(item.title || "") + '" /></div>' +
+      '<div class="form-field"><label>Owner user UUID (optional)</label>' +
+      '<input class="field pir-ai-owner" aria-label="Owner user UUID (optional)" autocomplete="off" spellcheck="false" value="' +
+      esc(item.owner_id || "") + '" /></div>' +
+      '<div class="form-field"><label>Due date</label>' +
+      '<input class="field pir-ai-due" aria-label="Due date" type="date" value="' + esc(due) + '" /></div>' +
+      '<div class="form-field"><label>Status</label>' +
+      '<select class="field pir-ai-status" aria-label="Action item status">' +
+      '<option value="open"' + (item.status === "done" ? "" : " selected") + ">Open</option>" +
+      '<option value="done"' + (item.status === "done" ? " selected" : "") + ">Done</option>" +
+      "</select></div>" +
+      '<button type="button" class="btn btn-small btn-danger" data-pir-remove>Remove</button>' +
+      "</div>";
+  }
+  function fillPirForm(pir) {
+    $("pirStatus").value = pir && pir.status ? pir.status : "draft";
+    $("pirRootCause").value = pir ? (pir.root_cause || "") : "";
+    $("pirImpact").value = pir ? (pir.impact_summary || "") : "";
+    $("pirTimeline").value = pir ? (pir.timeline || "") : "";
+    var items = pir && Array.isArray(pir.action_items) ? pir.action_items : [];
+    $("pirActionItems").innerHTML = items.length
+      ? items.map(pirActionRowHtml).join("")
+      : pirActionRowHtml(null);
+    pirDirty = false;
+  }
+  function renderChildrenPir(inc) {
+    $("childrenPirFor").textContent = inc ? "For: " + inc.title : "";
+    if (!apiMode) {
+      $("childrenBody").innerHTML = emptyRow(
+        "Child tickets are stored in the live backend. No live session is active here, so no child tickets are shown and none are invented.") +
+        '<div class="toolbar" style="margin-top:8px"><button type="button" class="btn btn-small" data-demo-children>Link a ticket</button></div>';
+      $("childComposer").hidden = true;
+      $("pirBody").innerHTML = emptyRow(
+        "Post-incident reviews are stored in the live backend. No live session is active here, so no review is shown and none is invented.") +
+        '<div class="toolbar" style="margin-top:8px"><button type="button" class="btn btn-small" data-demo-pir>Create PIR</button></div>';
+      $("pirForm").hidden = true;
+      return;
+    }
+    if (!inc) {
+      $("childrenBody").innerHTML = emptyRow("Select View on a major incident to see its child tickets.");
+      $("childComposer").hidden = true;
+      $("pirBody").innerHTML = emptyRow("Select View on a major incident to see its post-incident review.");
+      $("pirForm").hidden = true;
+      return;
+    }
+    var childHtml;
+    if (detail.errors.children) {
+      childHtml = emptyRow(detail.errors.childrenStatus === 403
+        ? "You do not have permission to view child tickets for this incident. Viewing them needs incident read or manage access (incidents:read or incidents:manage). Server said: " +
+          detail.errors.children + " Empty here does not mean none exist."
+        : "Child tickets could not be loaded: " + detail.errors.children +
+          " Empty here does not mean none exist.");
+    } else if (detail.children === null) {
+      childHtml = emptyRow("Loading child tickets...");
+    } else if (!detail.children.length) {
+      childHtml = emptyRow("No child tickets linked to this incident yet.");
+    } else {
+      childHtml = tableHtml(["Ticket", "Status", "Priority", "Linked", "Actions"],
+        detail.children.map(function (c) {
+          var act = canManage
+            ? '<button type="button" class="btn btn-small btn-danger" data-unlink-child="' +
+              esc(c.id) + '" data-child-label="' +
+              esc((c.ticket_number || "Ticket") + (c.ticket_title ? ": " + c.ticket_title : "")) +
+              '">Unlink</button>'
+            : "";
+          return "<tr>" +
+            '<td data-label="Ticket">' + ticketLink(c.ticket_number, c.ticket_title) +
+              '<div class="cell-sub num">' + esc(c.ticket_id || "") + "</div></td>" +
+            '<td data-label="Status">' + esc(cap(String(c.ticket_status || "unknown").replace(/_/g, " "))) + "</td>" +
+            '<td data-label="Priority">' + (c.ticket_priority
+              ? severityPill(String(c.ticket_priority).toLowerCase()) : esc("Not reported")) + "</td>" +
+            '<td data-label="Linked">' + esc(fmtTime(c.created_at)) + "</td>" +
+            '<td data-label="Actions"><div class="row-actions">' + act + "</div></td></tr>";
+        }).join(""));
+    }
+    if (!canManage && !detail.errors.children) {
+      childHtml += '<p class="panel-note" style="margin-top:8px">' + (permsState === "loading"
+        ? "Loading your permissions..."
+        : permsState === "failed"
+          ? "Your permissions could not be loaded, so linking child tickets is unavailable until they load."
+          : "Your role can view child tickets but not link or unlink them. That needs incident manage access.") + "</p>";
+    }
+    $("childrenBody").innerHTML = childHtml;
+    $("childComposer").hidden = !canManage;
+    if (canManage) fillChildTargets(inc);
+
+    var pir = detail.pir;
+    var pirHtml;
+    if (detail.errors.pir) {
+      pirHtml = emptyRow(detail.errors.pirStatus === 403
+        ? "You do not have permission to view the post-incident review for this incident. Viewing it needs incident read or manage access (incidents:read or incidents:manage). Server said: " +
+          detail.errors.pir + " Empty here does not mean none exists."
+        : "The post-incident review could not be loaded: " + detail.errors.pir +
+          " Empty here does not mean none exists.");
+      $("pirForm").hidden = true;
+    } else if (pir === undefined) {
+      pirHtml = emptyRow("Loading post-incident review...");
+      $("pirForm").hidden = true;
+    } else if (pir === null) {
+      pirHtml = emptyRow(pirFormVisible
+        ? "New post-incident review for this incident. It is not stored until you save it below."
+        : "No post-incident review for this incident yet.");
+      if (canManage && !pirFormVisible) {
+        pirHtml += '<div class="toolbar" style="margin-top:8px"><button type="button" class="btn btn-small" data-pir-create>Create PIR</button></div>';
+      }
+      if (!canManage) {
+        pirHtml += '<p class="panel-note" style="margin-top:8px">' + (permsState === "loading"
+          ? "Loading your permissions..."
+          : permsState === "failed"
+            ? "Your permissions could not be loaded, so creating a review is unavailable until they load."
+            : "Creating a review needs incident manage access.") + "</p>";
+      }
+      $("pirForm").hidden = !(canManage && pirFormVisible);
+    } else {
+      pirHtml = '<div class="badge-row" style="margin:0 0 8px">' + pirPill(pir.status) + "</div>" +
+        '<p class="panel-note">' +
+        (pir.status === "completed" && pir.completed_at
+          ? "Completed " + esc(fmtTime(pir.completed_at)) + ". "
+          : "") +
+        (pir.updated_at ? "Last updated " + esc(fmtTime(pir.updated_at)) + ". " : "") +
+        (pir.author_id ? "Author: " + esc(personName(pir.author_id)) + "." : "") +
+        "</p>";
+      if (!canManage) {
+        pirHtml +=
+          '<p class="eyebrow">Root cause</p><p>' + esc(pir.root_cause || "Not recorded.") + "</p>" +
+          '<p class="eyebrow">Impact summary</p><p>' + esc(pir.impact_summary || "Not recorded.") + "</p>" +
+          '<p class="eyebrow">Timeline</p><p style="white-space:pre-wrap">' + esc(pir.timeline || "Not recorded.") + "</p>" +
+          '<p class="eyebrow">Action items</p>' +
+          ((pir.action_items && pir.action_items.length)
+            ? tableHtml(["Action item", "Owner", "Due date", "Status"],
+                pir.action_items.map(function (a) {
+                  return "<tr>" +
+                    '<td data-label="Action item">' + esc(a.title || "") + "</td>" +
+                    '<td data-label="Owner">' + esc(a.owner_id ? personName(a.owner_id) : "Unassigned") + "</td>" +
+                    '<td data-label="Due date">' + esc(a.due_date ? String(a.due_date).slice(0, 10) : "Not set") + "</td>" +
+                    '<td data-label="Status">' + esc(cap(a.status || "open")) + "</td></tr>";
+                }).join(""))
+            : emptyRow("No action items recorded."));
+      }
+      $("pirForm").hidden = !canManage;
+    }
+    $("pirBody").innerHTML = pirHtml;
+    $("pirSave").textContent = pir ? "Save post-incident review" : "Create post-incident review";
   }
 
   function fillLinkTargets(inc) {
@@ -640,12 +926,49 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     var links = canReadLinks
       ? keep(NT.linkGraph("major_incident", id).then(function (g) { return (g && g.links) || []; }), "links")
       : Promise.resolve(null);
-    var promise = Promise.all([notes, atts, links]).then(function (res) {
+    var incPath = "/api/v1/problems/incidents/" + encodeURIComponent(id);
+    var children = NT.req(incPath + "/children").then(function (d) {
+      if (Array.isArray(d)) return d;
+      if (d && Array.isArray(d.items)) return d.items;
+      throw new Error("The child tickets response was not a list.");
+    }).catch(function (err) {
+      errors.children = NT.errMessage(err);
+      errors.childrenStatus = err && err.status ? Number(err.status) : null;
+      return null;
+    });
+    var pir = NT.req(incPath + "/pir").then(function (d) {
+      return d || null;
+    }).catch(function (err) {
+      /* 404 here means no review yet: the empty state, not an error. */
+      if (err && Number(err.status) === 404) return null;
+      errors.pir = NT.errMessage(err);
+      errors.pirStatus = err && err.status ? Number(err.status) : null;
+      return undefined;
+    });
+    detail.childrenLoading = true;
+    detail.pirLoading = true;
+    var promise = Promise.all([notes, atts, links, children, pir]).then(function (res) {
       if (selectedId !== id) return;
       detail.notes = Array.isArray(res[0]) ? res[0] : [];
       detail.attachments = Array.isArray(res[1]) ? res[1] : [];
       detail.links = res[2];
+      detail.children = res[3];
+      detail.pir = res[4];
+      detail.childrenLoading = false;
+      detail.pirLoading = false;
       detail.errors = errors;
+      var inc = byId(id);
+      if (inc && Array.isArray(detail.children)) inc.child_count = detail.children.length;
+      if (inc && detail.pir !== undefined) {
+        inc.pir_status = detail.pir ? detail.pir.status : null;
+      }
+      if (pirFormFor !== id) {
+        fillPirForm(detail.pir || null);
+        pirFormFor = id;
+      } else if (detail.pir && !pirDirty) {
+        fillPirForm(detail.pir);
+      }
+      renderList();
       renderDetail();
     });
     detailFlight[id] = promise;
@@ -655,7 +978,13 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   }
   function selectIncident(id, scroll) {
     selectedId = id;
-    detail = { notes: [], attachments: [], links: null, errors: {} };
+    detail = freshDetail();
+    pirFormVisible = false;
+    pirFormFor = null;
+    pirDirty = false;
+    setFormErr("childFormErr", "");
+    setFormErr("pirFormErr", "");
+    if ($("childTicketId")) $("childTicketId").value = "";
     renderDetail();
     if (scroll) $("panel-detail").scrollIntoView({ behavior: "smooth", block: "start" });
     return loadDetail(id);
@@ -737,6 +1066,8 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     $("confirmSave").textContent = actionLabel;
     pendingConfirm = fn;
     openModal("confirmModal");
+    var cancelBtn = document.querySelector('#confirmModal [data-close="confirmModal"]');
+    if (cancelBtn) cancelBtn.focus();
   }
   $("confirmSave").addEventListener("click", function () {
     /* Double-submit guard: the modal stays open with the confirm
@@ -926,11 +1257,153 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
         return loadDetail(selectedId);
       }).catch(writeFailed("link the record")));
   });
+  var UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+  $("childLinkSave").addEventListener("click", function () {
+    if (!guardManage() || !selectedId) return;
+    var ticketId = $("childTicketId").value.trim() || $("childTicket").value;
+    if (!ticketId) {
+      setFormErr("childFormErr", "Choose a ticket to link, or paste a ticket UUID.");
+      return;
+    }
+    if (!UUID_RE.test(ticketId)) {
+      setFormErr("childFormErr", "That ticket UUID is not in UUID format. Check it and try again. Nothing was linked.");
+      return;
+    }
+    setFormErr("childFormErr", "");
+    window.NullBusy.run($("childLinkSave"),
+      window.NULLTickets.req("/api/v1/problems/incidents/" + encodeURIComponent(selectedId) + "/children",
+        { method: "POST", body: { ticket_id: ticketId } })
+        .then(function () {
+          $("childTicketId").value = "";
+          show("Child ticket linked. The ticket status was not changed.");
+          return loadDetail(selectedId);
+        }).catch(function (err) {
+          var status = err && err.status ? Number(err.status) : null;
+          var prefix = status === 409
+            ? "That ticket is already linked as a child of this incident. Server said: "
+            : status === 400
+              ? "That ticket could not be linked. Server said: "
+              : "";
+          setFormErr("childFormErr", prefix
+            ? prefix + window.NULLTickets.errMessage(err)
+            : writeErrText(err, "link child tickets"));
+        }));
+  });
+  $("pirForm").addEventListener("input", function () { pirDirty = true; });
+  $("pirForm").addEventListener("change", function () { pirDirty = true; });
+  $("pirAddAction").addEventListener("click", function () {
+    $("pirActionItems").insertAdjacentHTML("beforeend", pirActionRowHtml(null));
+    pirDirty = true;
+    var titles = document.querySelectorAll(".pir-ai-title");
+    if (titles.length) titles[titles.length - 1].focus();
+  });
+  $("pirCancel").addEventListener("click", function () {
+    setFormErr("pirFormErr", "");
+    if (detail.pir) {
+      fillPirForm(detail.pir);
+    } else {
+      pirFormVisible = false;
+      fillPirForm(null);
+    }
+    renderChildrenPir(selectedId ? byId(selectedId) : null);
+  });
+  $("pirSave").addEventListener("click", function () {
+    if (!guardManage() || !selectedId) return;
+    var items = [];
+    var rows = document.querySelectorAll("#pirActionItems .pir-action-row");
+    for (var r = 0; r < rows.length; r++) {
+      var title = rows[r].querySelector(".pir-ai-title").value.trim();
+      var owner = rows[r].querySelector(".pir-ai-owner").value.trim();
+      var due = rows[r].querySelector(".pir-ai-due").value;
+      var st = rows[r].querySelector(".pir-ai-status").value;
+      if (!title && !owner && !due) continue;
+      if (!title) {
+        setFormErr("pirFormErr", "Give each action item a title, or remove the row. Nothing was saved.");
+        return;
+      }
+      if (owner && !UUID_RE.test(owner)) {
+        setFormErr("pirFormErr", "Action item owner must be a user UUID, or blank if unassigned. Nothing was saved.");
+        return;
+      }
+      items.push({ title: title, owner_id: owner || null, due_date: due || null, status: st });
+    }
+    var wasCreate = !detail.pir;
+    var body = {
+      root_cause: $("pirRootCause").value,
+      impact_summary: $("pirImpact").value,
+      timeline: $("pirTimeline").value,
+      action_items: items
+    };
+    /* Status is optional in the contract: send it only when creating
+       or actually changing it, so a text-only edit cannot trip a
+       same-status transition refusal. */
+    if (wasCreate || $("pirStatus").value !== detail.pir.status) {
+      body.status = $("pirStatus").value;
+    }
+    setFormErr("pirFormErr", "");
+    window.NullBusy.run($("pirSave"),
+      window.NULLTickets.req("/api/v1/problems/incidents/" + encodeURIComponent(selectedId) + "/pir",
+        { method: "PUT", body: body })
+        .then(function (saved) {
+          show(wasCreate ? "Post-incident review created." : "Post-incident review saved.");
+          if (saved && saved.id) {
+            detail.pir = saved;
+            detail.errors.pir = null;
+            pirFormVisible = true;
+            pirFormFor = selectedId;
+            fillPirForm(saved);
+            var inc = byId(selectedId);
+            if (inc) inc.pir_status = saved.status;
+            renderList();
+            renderDetail();
+            return null;
+          }
+          return loadDetail(selectedId);
+        }).catch(function (err) {
+          var status = err && err.status ? Number(err.status) : null;
+          if (status === 409) {
+            setFormErr("pirFormErr",
+              "The post-incident review cannot move to that status from its current state. Server said: " +
+              window.NULLTickets.errMessage(err));
+          } else {
+            setFormErr("pirFormErr", writeErrText(err, "save the post-incident review"));
+          }
+        }));
+  });
   document.querySelector("main").addEventListener("click", function (ev) {
     var btn = ev.target.closest("button");
     if (!btn) return;
     var NT = window.NULLTickets;
-    if (btn.hasAttribute("data-view")) {
+    if (btn.hasAttribute("data-demo-children") || btn.hasAttribute("data-demo-pir")) {
+      guardManage();
+    } else if (btn.hasAttribute("data-pir-create")) {
+      if (!guardManage() || !selectedId) return;
+      pirFormVisible = true;
+      fillPirForm(null);
+      pirFormFor = selectedId;
+      renderChildrenPir(byId(selectedId));
+      $("pirRootCause").focus();
+    } else if (btn.hasAttribute("data-pir-remove")) {
+      var row = btn.closest(".pir-action-row");
+      if (row) row.remove();
+      pirDirty = true;
+    } else if (btn.hasAttribute("data-unlink-child")) {
+      if (!guardManage() || !selectedId) return;
+      var childId = btn.getAttribute("data-unlink-child");
+      var childLabel = btn.getAttribute("data-child-label") || "this ticket";
+      askConfirm("Unlink child ticket",
+        'Unlink "' + childLabel + '" from this major incident? This removes the link only. It does not change the ticket status.',
+        "Unlink ticket",
+        function () {
+          return window.NullBusy.run(btn,
+            NT.req("/api/v1/problems/incidents/" + encodeURIComponent(selectedId) +
+              "/children/" + encodeURIComponent(childId), { method: "DELETE" })
+              .then(function () {
+                show("Child ticket unlinked. The ticket status was not changed.");
+                return loadDetail(selectedId);
+              }).catch(writeFailed("unlink the child ticket")));
+        });
+    } else if (btn.hasAttribute("data-view")) {
       selectIncident(btn.getAttribute("data-view"), true);
     } else if (btn.hasAttribute("data-edit")) {
       openIncidentDialog(byId(btn.getAttribute("data-edit")));
@@ -985,6 +1458,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
         if (window.NULLTickets.applyNavGating()) return;
         window.NULLTickets.initBell();
         window.NULLTickets.me().then(function (me) {
+          permsState = "ready";
           myId = me.user_id;
           canManage = window.NULLTickets.hasPerm("incidents:manage");
           canLink = window.NULLTickets.hasPerm("links:manage");
@@ -992,11 +1466,12 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
           if (!canManage) {
             var note = $("miPermNote");
             note.hidden = false;
-            note.textContent = "Your role can view major incidents but not change them. Declaring, editing, notes, and attachments need incident manage access.";
+            note.textContent = "Your role can view major incidents but not change them. Declaring, editing, notes, attachments, child ticket links, and post-incident reviews need incident manage access.";
           }
           renderAll();
           if (selectedId) loadDetail(selectedId);
         }).catch(function (err) {
+          permsState = "failed";
           var note = $("miPermNote");
           if (note) {
             note.hidden = false;
