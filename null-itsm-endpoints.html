@@ -396,7 +396,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div class="ia-head">
           <div>
             <h2>Inventory Alerts</h2>
-            <p>Alert rules over the inventory NULL actually collects, evaluated on the server. The strip above shows current candidates derived on read. Evaluate now persists alerts, notifies recipients in-app or by email, and auto-resolves cleared conditions. NULL has no paging, SMS, or push channel. Unknown data is counted as unknown, never as healthy.</p>
+            <p>Alert rules over the inventory NULL actually collects, evaluated on the server. The strip above shows current candidates derived on read and when the scheduled evaluation sweep last ran: it runs every 15 minutes by default configuration, persists alerts, notifies recipients in-app or by email, and auto-resolves cleared conditions. Evaluate now runs the same evaluation immediately. NULL has no paging, SMS, or push channel. Unknown data is counted as unknown, never as healthy, and a failed sweep is shown as failed, never as zero alerts.</p>
           </div>
           <div class="ia-tools">
             <button type="button" class="btn-primary" id="iaEvaluateBtn">Evaluate now</button>
@@ -1522,7 +1522,7 @@ var epBootTries = 0;
     var root=document.getElementById("modalRoot");
     var verb=action==="Shutdown"?"shut down":"restart";
     root.innerHTML='<div class="modalback" role="dialog" aria-modal="true" aria-label="Confirm '+action+'"><div class="modal"><div class="modal-head"><h3>Confirm '+action+'</h3><button type="button" id="mClose" aria-label="Close dialog" style="font-size:20px;padding:4px 8px">×</button></div>'+
-    '<div class="modal-body"><p style="margin-top:0">This will '+verb+' <b>'+esc(apiName(ep))+'</b> when the agent picks up the job. The console only issues the job — it does not execute it, and the result is reported back by the agent.</p>'+
+    '<div class="modal-body"><p style="margin-top:0">This will '+verb+' <b>'+esc(apiName(ep))+'</b> when the agent picks up the job. The console only issues the job — it does not execute it, and the result is reported back by the agent. If a maintenance window opted in to gating manual restart and shutdown jobs applies to this endpoint and is closed, the server refuses the job, names the window and its next opening, and creates no job. There is no emergency override.</p><p class="err" id="mErr" role="alert" style="display:none"></p>'+
     '<div class="formfoot"><button type="button" class="btn-ghost" id="mCancel">Cancel</button><button type="button" class="btn-primary" id="mGo">'+action+'</button></div></div></div></div>';
     function close(){ root.innerHTML=""; }
     document.getElementById("mClose").addEventListener("click",close);
@@ -1534,7 +1534,12 @@ var epBootTries = 0;
           close();
           showApiToast(action+" requested for "+apiName(ep)+" — job pending, waiting for the agent.");
           refreshApiData();
-        }).catch(function(err){ showApiToast(window.NULLEndpoints.errMessage(err)); }));
+        }).catch(function(err){
+          var msg=window.NULLEndpoints.errMessage(err);
+          var er=document.getElementById("mErr");
+          if(er){ er.textContent=(err && err.status===409 ? "Refused by a maintenance window. " : "The job was not issued. ")+msg; er.style.display="block"; }
+          showApiToast(msg);
+        }));
     });
   }
 

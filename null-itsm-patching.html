@@ -445,7 +445,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
 
     <!-- ============ MAINTENANCE WINDOWS ============ -->
     <section class="pw-view" data-view="windows" hidden aria-label="Maintenance windows">
-      <div class="pw-view-head"><h2>Maintenance Windows</h2><p>Deployments execute only inside an applicable active window. If no active window applies to an endpoint, execution is unrestricted. Outside its windows, a deployment waits: manual execute is refused and scheduled deployments stay scheduled until a window opens. Reboot is not gated: NULL has no reboot policy, deployments send no reboot instruction, and manual restart or shutdown jobs are not gated by maintenance windows.</p></div>
+      <div class="pw-view-head"><h2>Maintenance Windows</h2><p>Deployments execute only inside an applicable active window. If no active window applies to an endpoint, execution is unrestricted. Outside its windows, a deployment waits: manual execute is refused and scheduled deployments stay scheduled until a window opens. Manual restart and shutdown jobs are gated only by windows that opt in below: outside an applicable opted-in window they are refused, naming the window and its next opening, and no job is created. There is no reboot policy, deployments send no reboot instruction, and there is no emergency override.</p></div>
       <section class="pw-panel">
         <div class="pw-panel-head"><div><h3 id="maintWinHeading">Maintenance Windows (0)</h3><p>Recurring weekly windows, stored in the NULL API and shared with your organization. Times are in each window's own timezone. An end time earlier than the start time runs overnight into the next day.</p></div>
           <div class="pw-tools"><button type="button" class="null-btn-primary" id="btnNewMaintWin">Create Window</button></div>
@@ -508,8 +508,9 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
             <div class="pw-checkrow">
               <label class="pw-check"><input type="checkbox" id="maintWinGatesPatch" checked /> Patch deployments</label>
               <label class="pw-check"><input type="checkbox" id="maintWinGatesApp" checked /> App deployments</label>
+              <label class="pw-check"><input type="checkbox" id="maintWinGatesPower" /> Manual restart and shutdown jobs</label>
             </div>
-            <p class="dim" style="margin:4px 0 0">At least one is required. Only the ticked deployment types wait for this window.</p>
+            <p class="dim" style="margin:4px 0 0">At least one is required. Only the ticked actions wait for this window. Power gating is opt-in and off by default, so existing windows never suddenly block restart or shutdown jobs.</p>
           </fieldset>
           <label class="pw-check"><input type="checkbox" id="maintWinActive" checked /> Window is active</label>
           <p class="err" id="maintWinErr" role="alert" style="display:none"></p>
@@ -523,7 +524,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
       <div class="pw-view-head"><h2>Reboot Policy</h2><p>What happens after a patch installs. No reboot policy backend exists yet: deployments send no reboot instruction, and manual restart or shutdown jobs are separate endpoint actions, not a reboot policy.</p></div>
       <div class="pw-planned">
         <span class="pw-planned-tag">Planned, no backend yet</span>
-        <p style="margin:0">Reboot policy is not modelled in the API. No patching model has a reboot field, and deployments send no reboot instruction. Manual restart and shutdown jobs exist as separate endpoint actions; they are not sent by deployments and maintenance windows do not gate them. No reboot policy setting is stored or sent from this console.</p>
+        <p style="margin:0">Reboot policy is not modelled in the API. No patching model has a reboot field, and deployments send no reboot instruction. Manual restart and shutdown jobs exist as separate endpoint actions; they are not sent by deployments, and maintenance windows gate them only when a window opts in to power gating. There is no emergency override. No reboot policy setting is stored or sent from this console.</p>
         <p style="margin:8px 0 0">A succeeded deployment item means the agent reported the patch installed. It says nothing about a reboot.</p>
       </div>
     </section>
