@@ -124,6 +124,10 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
   .st-neutral { background: var(--paper2); color: var(--ink2); }
   .st-warn { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--ink2); }
   .st-crit { background: var(--shell-critical-bg); color: var(--shell-critical); }
+  .st-declined { background: transparent; color: var(--vermilion); border: 1px solid var(--vermilion); padding: 2px 7px; }
+  .st-superseded { background: var(--paper2); color: var(--muted); }
+  .pw-rel-sub { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .pw-check.is-disabled { opacity: .6; cursor: not-allowed; }
   .sev-dot { width: 9px; height: 9px; border-radius: 99px; display: inline-block; margin-right: 7px; vertical-align: baseline; }
   .sev-critical { background: var(--vermilion); }
   .sev-high { background: var(--gold); }
@@ -212,7 +216,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
     <div class="pw-head">
       <div class="eyebrow">Patch Management</div>
       <h1 class="pw-title">Patching</h1>
-      <p class="pw-subtitle">Manage patch deployment, compliance, and updates across endpoints. Every number below is computed in this browser from the lists loaded for your current mode. There is no summary endpoint, and nothing here is a trend.</p>
+      <p class="pw-subtitle">Manage patch deployment, compliance, and updates across endpoints. Most numbers below are computed in this browser from the lists loaded for your current mode. Deployment reliability comes from its own endpoint when connected. Nothing here is a trend.</p>
       <div class="head-meta">
         <span class="pill"><span class="live" id="modeDot" aria-hidden="true" style="background:var(--ink-faint,#8a8a8a)"></span><span id="modePill">Loading patching data…</span></span>
         <span class="pill">Current state only, no history</span>
@@ -262,6 +266,11 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
           </div>
         </section>
       </div>
+
+      <section class="pw-panel" id="reliabilityPanel" aria-label="Deployment reliability" style="margin-bottom:12px">
+        <div class="pw-panel-head"><div><h3>Deployment Reliability</h3><p>Completed deployment items across all patches, plus patch disposition counts. Loaded from the reliability endpoint when connected to the backend.</p></div></div>
+        <div id="reliabilityBody"><p class="pw-empty">Reliability figures load when connected to the backend.</p></div>
+      </section>
     </section>
 
     <!-- ============ SCAN HISTORY ============ -->
@@ -292,7 +301,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
         <div class="pw-panel-head"><div><h3>Patch Findings</h3><p>Sorted critical first. The Installed view shows patches agents reported as installed.</p></div>
           <div class="pw-tools">
             <span class="jobs-count" id="findCount">Showing 0 of 0 findings</span>
-            <select class="sel" id="findStatusFilter" aria-label="Filter findings by status"><option value="missing">Missing</option><option value="installed">Installed</option><option value="">All statuses</option></select>
+            <select class="sel" id="findStatusFilter" aria-label="Filter findings by status"><option value="missing">Missing</option><option value="installed">Installed</option><option value="superseded">Superseded</option><option value="">All statuses</option></select>
             <select class="sel" id="findSevFilter" aria-label="Filter findings by severity"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
             <select class="sel" id="findEpFilter" aria-label="Filter findings by endpoint"><option value="">All endpoints</option></select>
             <input class="field pw-search" id="findSearch" type="search" placeholder="Filter by patch or KB…" aria-label="Filter findings" />
@@ -302,24 +311,25 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
           <thead><tr><th scope="col">Endpoint</th><th scope="col">Patch</th><th scope="col">KB</th><th scope="col">Severity</th><th scope="col">Detected</th><th scope="col">Status</th></tr></thead>
           <tbody id="findBody"><tr><td colspan="6">Loading…</td></tr></tbody>
         </table></div>
-        <p class="pw-note"><b>No per-finding actions exist in the API.</b> A finding cannot be declined, dismissed, or marked superseded from this console. The only way a missing finding clears is a deployment the agent reports as installed, or a later scan that no longer reports the patch.</p>
+        <p class="pw-note"><b>Disposition is set per patch, not per finding.</b> Decline, supersede, or reinstate a patch from its detail in the Patch Catalog. A declined patch's findings stay missing and are counted separately on the overview. Superseding a patch flips its missing findings to superseded. A missing finding otherwise clears when a deployment is reported installed, or a later scan no longer reports the patch.</p>
       </section>
     </section>
 
     <!-- ============ PATCH CATALOG ============ -->
     <section class="pw-view" data-view="catalog" hidden aria-label="Patch catalog">
-      <div class="pw-view-head"><h2>Patch Catalog</h2><p>Every patch the agents have reported. Select a row for detail and the endpoints where it is currently missing.</p></div>
+      <div class="pw-view-head"><h2>Patch Catalog</h2><p>Every patch the agents have reported, with its disposition and deployment reliability. Select a row for detail, disposition actions, and the endpoints where it is currently missing.</p></div>
       <section class="pw-panel">
         <div class="pw-panel-head"><div><h3>Patch Catalog</h3><p>Patches appear here only when an agent scan reports them. There is no vendor feed, no repository sync, and no way to add a patch by hand.</p></div>
           <div class="pw-tools">
             <span class="jobs-count" id="catCount">Showing 0 of 0 patches</span>
             <select class="sel" id="catSevFilter" aria-label="Filter patches by severity"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+            <select class="sel" id="catDispFilter" aria-label="Filter patches by disposition"><option value="">All dispositions</option><option value="approved">Approved</option><option value="declined">Declined</option><option value="superseded">Superseded</option></select>
             <input class="field pw-search" id="catSearch" type="search" placeholder="Search title, KB, or vendor…" aria-label="Search patches" />
           </div>
         </div>
         <div class="table-wrap"><table class="pw-table" aria-label="Patch catalog">
-          <thead><tr><th scope="col">Patch</th><th scope="col">Vendor</th><th scope="col">KB</th><th scope="col">Severity</th><th scope="col">Category</th><th scope="col">OS</th><th scope="col">CVEs</th></tr></thead>
-          <tbody id="catBody"><tr><td colspan="7">Loading…</td></tr></tbody>
+          <thead><tr><th scope="col">Patch</th><th scope="col">Vendor</th><th scope="col">KB</th><th scope="col">Severity</th><th scope="col">Category</th><th scope="col">OS</th><th scope="col">CVEs</th><th scope="col">Disposition</th><th scope="col">Reliability</th></tr></thead>
+          <tbody id="catBody"><tr><td colspan="9">Loading…</td></tr></tbody>
         </table></div>
       </section>
     </section>
