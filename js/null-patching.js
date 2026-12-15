@@ -972,12 +972,14 @@
     if (depHead) depHead.textContent = 'App Deployments (' + appDeployments.length + ')';
     if (depCnt) depCnt.textContent = 'Showing ' + appDeployments.length + ' of ' + appDeployments.length + ' deployments';
     if (appDeployments.length === 0) {
-      depHost.innerHTML = '<tr class="no-rows"><td colspan="6">' +
+      depHost.innerHTML = '<tr class="no-rows"><td colspan="7">' +
         (mode === 'api' ? (permsLoaded && !perms['patching:deploy'] ? 'No app deployments yet. Your role cannot create one; creating deployments needs patch deploy access.' : 'No app deployments yet. Create one below.') : 'Demo mode: app deployments need the backend. Nothing here is a live deployment list.') + '</td></tr>';
     } else {
       depHost.innerHTML = appDeployments.map(function (d) {
+        var act = d.action === 'uninstall' ? 'Uninstall' : d.action === 'install' ? 'Install' : 'Not recorded';
         return '<tr class="pw-clickable" data-appdep="' + esc(d.id) + '">' +
           '<td><b>' + esc(d.name) + '</b></td>' +
+          '<td>' + esc(act) + '</td>' +
           '<td><span class="st ' + depStatusClass(d.status) + '">' + esc(depStatusLabel(d.status)) + '</span></td>' +
           '<td>' + esc(d.verification_status ? 'Verification: ' + d.verification_status : '—') + '</td>' +
           '<td class="nowrap">' + esc(E.fmtDateTime(d.created_at)) + '</td>' +
@@ -1003,6 +1005,13 @@
         return '<option value="' + esc(ep.id) + '">' + esc(apiName(ep)) + ' (' + esc(ep.hostname) + ')</option>';
       }).join('');
     }
+    var groupSel = $('appDepGroup');
+    if (groupSel) {
+      groupSel.innerHTML = (depGroups || []).map(function (g) {
+        var n = (g.member_count != null ? g.member_count : (g.endpoint_ids || []).length);
+        return '<option value="' + esc(g.id) + '">' + esc(g.name) + ' (' + n + ' endpoints)</option>';
+      }).join('');
+    }
   }
 
   function openAppDeployment(id) {
@@ -1019,20 +1028,21 @@
         ? 'Verification: <b>' + esc(d.verification_status) + '</b>'
         : 'Verification: not run';
       var notes = '';
+      var isUninstall = d.action === 'uninstall';
       if (d.status === 'timed_out') {
-        notes += '<p class="dim">This deployment timed out: a delivered app_deploy job went 60 minutes without a result. Re-executing re-issues only the timed-out items with fresh jobs.</p>';
+        notes += '<p class="dim">This deployment timed out: a delivered ' + (isUninstall ? 'app_uninstall' : 'app_deploy') + ' job went 60 minutes without a result. Re-executing re-issues only the timed-out items with fresh jobs.</p>';
       }
       if (d.status === 'deploying' || d.status === 'completed') {
-        notes += '<p class="dim">Verify checks the latest agent inventory software list for the package name on each endpoint. No inventory means pending, never a pass.</p>';
+        notes += '<p class="dim">Verify checks the latest agent inventory software list for the package name on each endpoint: ' + (isUninstall ? 'absent passes, still present fails.' : 'present passes, absent fails.') + ' No inventory means pending, never a pass.</p>';
       }
       openModal(d.name, '' +
-        '<p>Status: <b>' + esc(depStatusLabel(d.status)) + '</b>' +
+        '<p>Action: <b>' + esc(isUninstall ? 'Uninstall' : d.action === 'install' ? 'Install' : 'Not recorded') + '</b> · Status: <b>' + esc(depStatusLabel(d.status)) + '</b>' +
         (d.approved_at ? ' · approved ' + esc(E.fmtDateTime(d.approved_at)) : '') +
         (d.scheduled_at ? ' · scheduled ' + esc(E.fmtDateTime(d.scheduled_at)) : '') + '</p>' +
         '<p>' + verLine + '</p>' +
         '<div class="table-wrap"><table class="pw-table"><thead><tr><th scope="col">Endpoint</th><th scope="col">Package</th><th scope="col">Item status</th><th scope="col">Result</th></tr></thead><tbody>' +
         (items || '<tr><td colspan="4">No items.</td></tr>') + '</tbody></table></div>' +
-        '<p class="dim">Executing issues an <span class="mono">app_deploy</span> agent job per item. Jobs stay pending until an agent reports a result. The console never claims a package installed on its own.</p>' +
+        '<p class="dim">Executing issues an <span class="mono">' + (isUninstall ? 'app_uninstall' : 'app_deploy') + '</span> agent job per item. Jobs stay pending until an agent reports a result. The console never claims a package ' + (isUninstall ? 'removed' : 'installed') + ' on its own.</p>' +
         notes +
         '<div class="formfoot" id="appDepActions"></div>', function (modal) {
           var acts = modal.querySelector('#appDepActions');
@@ -1109,6 +1119,14 @@
     var depForm = $('appDepForm');
     if (depForm && !depForm._bound) {
       depForm._bound = true;
+      var targetSel = $('appDepTarget');
+      if (targetSel) {
+        targetSel.addEventListener('change', function () {
+          var group = targetSel.value === 'group';
+          if ($('appDepEpWrap')) $('appDepEpWrap').hidden = group;
+          if ($('appDepGroupWrap')) $('appDepGroupWrap').hidden = !group;
+        });
+      }
       depForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
         var errEl = $('appDepErr');
@@ -1120,24 +1138,66 @@
         }
         var name = $('appDepName').value.trim();
         var pkgId = $('appDepPkg').value;
+        var action = $('appDepAction') ? $('appDepAction').value : 'install';
+        var target = $('appDepTarget') ? $('appDepTarget').value : 'endpoint';
         var epId = $('appDepEp').value;
-        if (!name || !pkgId || !epId) {
-          errEl.textContent = 'Name, package, and endpoint are all required.';
+        var groupId = $('appDepGroup') ? $('appDepGroup').value : '';
+        if (!name || !pkgId || (target === 'group' ? !groupId : !epId)) {
+          errEl.textContent = target === 'group'
+            ? 'Name, package, and endpoint group are all required.'
+            : 'Name, package, and endpoint are all required.';
           errEl.style.display = 'block';
           return;
         }
-        window.NullBusy.run(depForm.querySelector('[type="submit"]'),
-          E.createAppDeployment({
-            name: name,
-            items: [{ endpoint_id: epId, app_package_id: pkgId }]
-          }).then(function () {
-            depForm.reset();
-            toast('App deployment created as a draft. Approve it before it can execute.');
-            refreshAfterWrite();
-          }).catch(function (err) {
-            errEl.textContent = E.errMessage(err);
-            errEl.style.display = 'block';
-          }));
+        var body = { name: name, action: action };
+        if (target === 'group') {
+          body.endpoint_group_ids = [groupId];
+          body.group_app_package_id = pkgId;
+        } else {
+          body.items = [{ endpoint_id: epId, app_package_id: pkgId }];
+        }
+        function create() {
+          return window.NullBusy.run(depForm.querySelector('[type="submit"]'),
+            E.createAppDeployment(body).then(function () {
+              depForm.reset();
+              if ($('appDepEpWrap')) $('appDepEpWrap').hidden = false;
+              if ($('appDepGroupWrap')) $('appDepGroupWrap').hidden = true;
+              toast(action === 'uninstall'
+                ? 'Uninstall deployment created as a draft. Nothing is removed until it is approved and executed.'
+                : 'App deployment created as a draft. Approve it before it can execute.');
+              refreshAfterWrite();
+            }).catch(function (err) {
+              errEl.textContent = E.errMessage(err);
+              errEl.style.display = 'block';
+            }));
+        }
+        if (action === 'uninstall') {
+          /* Destructive: explicit confirmation before creation. The
+             deployment still needs approval before execution. */
+          var pkg = appPkgById[pkgId];
+          var where = target === 'group'
+            ? 'every current member of the selected endpoint group (membership is snapshotted now)'
+            : 'the selected endpoint';
+          openModal('Confirm uninstall', '' +
+            '<p>This creates a draft deployment to <b>remove</b> ' +
+            esc(pkg ? pkg.name + ' (' + pkg.package_name + ')' : 'the selected package') +
+            ' from ' + esc(where) + '.</p>' +
+            '<p class="dim">Nothing is removed yet: the deployment must be approved, then executed, and each agent reports its own result. Configuration files are left in place.</p>' +
+            '<div class="formfoot" id="appUninstallConfirm"></div>', function (modal) {
+              var acts = modal.querySelector('#appUninstallConfirm');
+              var yes = document.createElement('button');
+              yes.type = 'button'; yes.className = 'null-btn-primary';
+              yes.textContent = 'Create uninstall draft';
+              yes.addEventListener('click', function () { closeModal(modal); create(); });
+              var no = document.createElement('button');
+              no.type = 'button'; no.className = 'null-btn-ghost';
+              no.textContent = 'Cancel';
+              no.addEventListener('click', function () { closeModal(modal); });
+              acts.appendChild(yes); acts.appendChild(no);
+            });
+          return;
+        }
+        create();
       });
     }
   }
