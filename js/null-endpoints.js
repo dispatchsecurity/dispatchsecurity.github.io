@@ -400,12 +400,58 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
+  /* ---------------- endpoint groups (API, migration 0050) ----------------
+   * Saved groups are real server data: org-scoped static sets of
+   * endpoints, shared with every admin in the org. Reads need
+   * endpoints:read, writes endpoints:manage.
+   */
+  function listEndpointGroups() { return listWithTotal(API + '/endpoint-groups'); }
+  function createEndpointGroup(d) {
+    return req(API + '/endpoint-groups', { method: 'POST', body: d });
+  }
+  function updateEndpointGroup(id, patch) {
+    return req(API + '/endpoint-groups/' + encodeURIComponent(id), { method: 'PATCH', body: patch });
+  }
+  function deleteEndpointGroup(id) {
+    return req(API + '/endpoint-groups/' + encodeURIComponent(id), { method: 'DELETE' });
+  }
+  function addEndpointGroupMembers(id, endpointIds) {
+    return req(API + '/endpoint-groups/' + encodeURIComponent(id) + '/members',
+      { method: 'POST', body: { endpoint_ids: endpointIds } });
+  }
+  function removeEndpointGroupMember(id, endpointId) {
+    return req(API + '/endpoint-groups/' + encodeURIComponent(id) + '/members/' +
+      encodeURIComponent(endpointId), { method: 'DELETE' });
+  }
+
+  /* ---------------- deployment policies (API, migration 0051) ----------------
+   * Org-scoped OS update policies. macOS delivery mode is DDM, which
+   * is not yet connected: delivery_connected is always false today
+   * and the UI labels it as such. Reads need patching:read, writes
+   * patching:deploy.
+   */
+  function listDeploymentPolicies() { return listWithTotal(API + '/deployment-policies'); }
+  function createDeploymentPolicy(d) {
+    return req(API + '/deployment-policies', { method: 'POST', body: d });
+  }
+  function updateDeploymentPolicy(id, patch) {
+    return req(API + '/deployment-policies/' + encodeURIComponent(id), { method: 'PATCH', body: patch });
+  }
+  function deleteDeploymentPolicy(id) {
+    return req(API + '/deployment-policies/' + encodeURIComponent(id), { method: 'DELETE' });
+  }
+  function deploymentAnnouncementState() {
+    return req(API + '/deployment-policies/announcement');
+  }
+  function dismissDeploymentAnnouncement() {
+    return req(API + '/deployment-policies/announcement/dismiss', { method: 'POST', body: {} });
+  }
+
   /* ---------------- draft device groups (browser-local only) ----------------
-   * The backend has no endpoint-group model (no table, no routes), so
-   * group definitions created on the Endpoint Groups page live in
-   * localStorage and are labelled as such on the page. They group the
-   * live backend endpoint list; they are never presented as server
-   * data. Backend gap: documented in the boundary report.
+   * Demo mode only: with no API session there is nowhere server-side
+   * to save a group, so demo groups live in localStorage and are
+   * labelled as drafts on the page. They are never presented as
+   * server data, and API mode never reads or writes them as groups.
    */
   var GROUP_KEY = 'null-itsm-endpoint-groups-v1';
   function loadDraftGroups() {
@@ -490,6 +536,18 @@
     patchCompliance: patchCompliance,
     openVulnCount: openVulnCount,
     downloadCsv: downloadCsv,
+    listEndpointGroups: listEndpointGroups,
+    createEndpointGroup: createEndpointGroup,
+    updateEndpointGroup: updateEndpointGroup,
+    deleteEndpointGroup: deleteEndpointGroup,
+    addEndpointGroupMembers: addEndpointGroupMembers,
+    removeEndpointGroupMember: removeEndpointGroupMember,
+    listDeploymentPolicies: listDeploymentPolicies,
+    createDeploymentPolicy: createDeploymentPolicy,
+    updateDeploymentPolicy: updateDeploymentPolicy,
+    deleteDeploymentPolicy: deleteDeploymentPolicy,
+    deploymentAnnouncementState: deploymentAnnouncementState,
+    dismissDeploymentAnnouncement: dismissDeploymentAnnouncement,
     loadDraftGroups: loadDraftGroups,
     saveDraftGroups: saveDraftGroups
   };

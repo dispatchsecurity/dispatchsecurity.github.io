@@ -32,7 +32,10 @@
      without further approval. The create form says so in plain language
      and requires an explicit acknowledgement before a scheduled
      deployment can be created.
-   - HONEST GAPS (no backend): patch policies, maintenance windows, reboot
+   - Deployment policies are real API records (migration 0051), but
+     delivery is not connected: no MDM/DDM channel and no agent
+     OS-update enforcement job exist, and the UI labels that.
+   - HONEST GAPS (no backend): maintenance windows, reboot
      policy, vendor feed / patch repository, patch decline / supersede,
      test groups and auto-approve, pre/post-deployment activities, user
      deferral, Wake on LAN, deployment editing, per-item retry / pause /
@@ -48,6 +51,8 @@
   /* ------------------------------------------------------------------ state */
   var endpoints = [], findings = [], scans = [], deployments = [], patches = [];
   var appPackages = [], appDeployments = [];
+  var depPolicies = [], depPoliciesError = null, depGroups = [];
+  var announcementDismissed = null; // null = unknown, do not show yet
   var perms = {}, permsLoaded = false, mode = 'loading';
   var partialFailed = false, loadedOnce = false;
   var epById = {}, patchById = {}, appPkgById = {};
@@ -186,10 +191,11 @@
     else if (name === 'catalog') renderCatalog();
     else if (name === 'deployments') renderDeployments();
     else if (name === 'applications') renderApplications();
-    else if (name === 'policies') renderDraftPolicies();
+    else if (name === 'policies') { renderDeploymentPolicies(); renderDraftPolicies(); }
   }
 
   function renderAll() {
+    renderAnnouncement();
     renderView(currentView);
     renderSidebarBadges();
     updateQuickActions();
@@ -1157,6 +1163,208 @@
     });
   }
 
+  /* --------------------------------------------------- deployment policies */
+  var ANNOUNCE_KEY = 'null-itsm-macos-policy-announcement-dismissed-v1';
+  var depPolEditingId = null;
+
+  function platformLabel(platform) {
+    return platform === 'macos' ? 'Mac' : 'Windows & Linux';
+  }
+  function deliveryLabel(policy) {
+    if (policy.platform === 'macos') return 'DDM (not yet connected)';
+    return 'NULL agent (not yet connected)';
+  }
+
+  function renderAnnouncement() {
+    var host = $('macAnnouncement');
+    if (!host) return;
+    if (announcementDismissed !== false) { host.innerHTML = ''; return; }
+    host.innerHTML =
+      '<section class="pw-panel" aria-label="macOS deployment policy announcement" style="margin-bottom:16px">' +
+      '<div class="pw-panel-head"><div><h3>macOS Deployment Policy</h3>' +
+      '<p>Streamline delivery of macOS updates through Declarative Device Management (DDM) and notify end users to close running applications before installation. By default, macOS updates are enforced after 21 days, and the enforcement period can be adjusted at any time in the policy.</p>' +
+      '<p>Delivery is not yet connected: NULL has no MDM or DDM enrollment channel today, so creating the policy stores the record and its settings, and no update is delivered through it yet.</p></div></div>' +
+      '<div style="display:flex;gap:8px"><button type="button" class="null-btn-primary" id="macAnnounceReview">Review Policy</button>' +
+      '<button type="button" class="null-btn-ghost" id="macAnnounceDismiss">Dismiss</button></div></section>';
+    $('macAnnounceReview').addEventListener('click', function () {
+      showView('policies');
+      var mac = depPolicies.filter(function (pol) { return pol.platform === 'macos'; })[0];
+      if (mac) openDepPolForm(mac);
+      else openDepPolForm(null, 'macos');
+    });
+    $('macAnnounceDismiss').addEventListener('click', function () {
+      var btn = this;
+      if (mode !== 'api') {
+        try { localStorage.setItem(ANNOUNCE_KEY, '1'); } catch (e) {}
+        announcementDismissed = true;
+        renderAnnouncement();
+        return;
+      }
+      btn.disabled = true;
+      E.dismissDeploymentAnnouncement().then(function () {
+        announcementDismissed = true;
+        renderAnnouncement();
+      }).catch(function (err) {
+        btn.disabled = false;
+        toast('Dismiss failed: ' + E.errMessage(err));
+      });
+    });
+  }
+
+  function renderDeploymentPolicies() {
+    var host = $('depPolBody');
+    if (!host) return;
+    var heading = $('depPolHeading');
+    if (heading) heading.textContent = 'Deployment Policies (' + depPolicies.length + ')';
+    if (mode !== 'api') {
+      host.innerHTML = '<p class="pw-empty">' + (mode === 'demo'
+        ? 'Demonstration workspace: no deployment policies are stored here. Sign in against a live backend to create real policies.'
+        : 'No live API session, so deployment policies cannot be loaded. This does not mean there are none.') + '</p>';
+      return;
+    }
+    if (depPoliciesError) {
+      host.innerHTML = '<p class="pw-empty">Deployment policies could not be loaded: ' +
+        esc(depPoliciesError) + ' This does not mean there are none.</p>';
+      return;
+    }
+    if (depPolicies.length === 0) {
+      host.innerHTML = '<p class="pw-empty">No deployment policies yet. Create one for Windows &amp; Linux or Mac.</p>';
+      return;
+    }
+    var groupName = {};
+    depGroups.forEach(function (g) { groupName[g.id] = g.name; });
+    host.innerHTML = '<div class="table-wrap"><table class="pw-table" aria-label="Deployment policies">' +
+      '<thead><tr><th scope="col">Name</th><th scope="col">Platform</th><th scope="col">Delivery</th>' +
+      '<th scope="col">Enforcement</th><th scope="col">Close-apps notice</th><th scope="col">Target group</th>' +
+      '<th scope="col">Active</th><th scope="col">Actions</th></tr></thead><tbody>' +
+      depPolicies.map(function (pol) {
+        return '<tr><td>' + esc(pol.name) + '</td><td>' + esc(platformLabel(pol.platform)) + '</td>' +
+          '<td>' + esc(deliveryLabel(pol)) + '</td>' +
+          '<td>After ' + esc(pol.enforcement_days) + ' day' + (pol.enforcement_days === 1 ? '' : 's') + '</td>' +
+          '<td>' + (pol.notify_close_apps ? 'Yes' : 'No') + '</td>' +
+          '<td>' + esc(pol.target_group_id ? (groupName[pol.target_group_id] || '(group not loaded)') : 'None') + '</td>' +
+          '<td>' + (pol.is_active ? 'Yes' : 'No') + '</td>' +
+          '<td><button type="button" class="null-btn-ghost" data-deppol-edit="' + esc(pol.id) + '">Edit</button> ' +
+          '<button type="button" class="null-btn-ghost" data-deppol-del="' + esc(pol.id) + '">Delete</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    host.querySelectorAll('[data-deppol-edit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var pol = depPolicies.filter(function (x) { return String(x.id) === b.getAttribute('data-deppol-edit'); })[0];
+        if (pol) openDepPolForm(pol);
+      });
+    });
+    host.querySelectorAll('[data-deppol-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        E.deleteDeploymentPolicy(b.getAttribute('data-deppol-del')).then(function () {
+          return refresh();
+        }).catch(function (err) {
+          b.disabled = false;
+          toast('Delete failed: ' + E.errMessage(err));
+        });
+      });
+    });
+  }
+
+  function depPolDeliveryNote() {
+    var note = $('depPolDeliveryNote');
+    if (!note) return;
+    var platform = $('depPolPlatform').value;
+    note.textContent = platform === 'macos'
+      ? 'Delivery mechanism: Declarative Device Management (DDM). Not yet connected: NULL has no MDM or DDM enrollment channel today, so this policy will be stored but will not deliver updates yet.'
+      : 'Delivery mechanism: the NULL agent. Not yet connected: the agent has no OS-update enforcement job today, so this policy will be stored but will not enforce updates yet.';
+  }
+
+  function openDepPolForm(policy, presetPlatform) {
+    var form = $('depPolForm');
+    if (!form) return;
+    depPolEditingId = policy ? String(policy.id) : null;
+    $('depPolName').value = policy ? policy.name : '';
+    $('depPolDesc').value = policy ? (policy.description || '') : '';
+    var platformSel = $('depPolPlatform');
+    platformSel.value = policy ? policy.platform : (presetPlatform || 'windows_linux');
+    platformSel.disabled = !!policy;
+    $('depPolDays').value = policy ? policy.enforcement_days : 21;
+    $('depPolNotify').checked = policy ? !!policy.notify_close_apps : true;
+    $('depPolActive').checked = policy ? !!policy.is_active : true;
+    var groupSel = $('depPolGroup');
+    groupSel.innerHTML = '<option value="">No target group</option>' + depGroups.map(function (g) {
+      return '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>';
+    }).join('');
+    groupSel.value = policy && policy.target_group_id ? String(policy.target_group_id) : '';
+    var err = $('depPolErr');
+    err.style.display = 'none';
+    $('depPolSave').textContent = policy ? 'Save changes' : 'Create policy';
+    form.hidden = false;
+    depPolDeliveryNote();
+    $('depPolName').focus();
+  }
+
+  function bindDeploymentPolicies() {
+    var btn = $('btnNewDepPol');
+    if (btn) btn.addEventListener('click', function () {
+      if (mode !== 'api') { toast('Deployment policies need a live backend session.'); return; }
+      openDepPolForm(null);
+    });
+    var cancel = $('depPolCancel');
+    if (cancel) cancel.addEventListener('click', function () { $('depPolForm').hidden = true; });
+    var platformSel = $('depPolPlatform');
+    if (platformSel) platformSel.addEventListener('change', function () {
+      if (platformSel.value === 'macos') $('depPolDays').value = 21;
+      depPolDeliveryNote();
+    });
+    var form = $('depPolForm');
+    if (form) form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var err = $('depPolErr');
+      var name = $('depPolName').value.trim();
+      if (!name) { err.textContent = 'Give the policy a name first.'; err.style.display = 'block'; return; }
+      var days = parseInt($('depPolDays').value, 10);
+      if (!days || days < 1 || days > 365) {
+        err.textContent = 'Enforcement period must be 1 to 365 days.';
+        err.style.display = 'block';
+        return;
+      }
+      var groupId = $('depPolGroup').value || null;
+      var saveBtn = $('depPolSave');
+      saveBtn.disabled = true;
+      var call;
+      if (depPolEditingId) {
+        var patch = {
+          name: name,
+          description: $('depPolDesc').value.trim(),
+          enforcement_days: days,
+          notify_close_apps: $('depPolNotify').checked,
+          is_active: $('depPolActive').checked
+        };
+        if (groupId) patch.target_group_id = groupId;
+        else patch.clear_target_group = true;
+        call = E.updateDeploymentPolicy(depPolEditingId, patch);
+      } else {
+        call = E.createDeploymentPolicy({
+          name: name,
+          description: $('depPolDesc').value.trim(),
+          platform: platformSel.value,
+          enforcement_days: days,
+          notify_close_apps: $('depPolNotify').checked,
+          target_group_id: groupId,
+          is_active: $('depPolActive').checked
+        });
+      }
+      call.then(function () {
+        form.hidden = true;
+        return refresh();
+      }).then(function () {
+        saveBtn.disabled = false;
+        toast('Deployment policy saved.');
+      }).catch(function (e) {
+        saveBtn.disabled = false;
+        err.textContent = E.errMessage(e);
+        err.style.display = 'block';
+      });
+    });
+  }
+
   /* ------------------------------------------------------------- draft policies */
   var POLICY_KEY = 'null-itsm-endpoint-policies-v1';
   function loadDraftPolicies() {
@@ -1323,6 +1531,8 @@
     document.querySelectorAll('[data-qa]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var action = btn.getAttribute('data-qa');
+        if (action === 'policies') { showView('policies'); return; }
+        if (action === 'windows') { showView('windows'); return; }
         if (mode !== 'api') {
           demoToast(btn.textContent.trim());
           return;
@@ -1331,8 +1541,6 @@
         else if (action === 'approve') openApproveModal();
         else if (action === 'deploy') openDeploymentModal();
         else if (action === 'jobs') showView('deployments');
-        else if (action === 'policies') showView('policies');
-        else if (action === 'windows') showView('windows');
       });
     });
     var refreshBtn = $('btnRefresh');
@@ -1372,7 +1580,17 @@
       guard(E.listPatchDeployments()),
       guard(E.listPatches()),
       guard(E.listAppPackages()),
-      guard(E.listAppDeployments())
+      guard(E.listAppDeployments()),
+      E.listDeploymentPolicies().then(function (rows) {
+        depPolicies = rows || []; depPoliciesError = null;
+      }).catch(function (err) {
+        depPoliciesError = E.errMessage(err);
+      }),
+      E.listEndpointGroups().then(function (rows) { depGroups = rows || []; })
+        .catch(function () { depGroups = []; }),
+      E.deploymentAnnouncementState().then(function (st) {
+        announcementDismissed = !!(st && st.dismissed);
+      }).catch(function () { announcementDismissed = true; })
     ]).then(function (res) {
       if (seq !== refreshSeq) return false;
       /* Failed lists keep previous records, labeled stale, instead
@@ -1419,6 +1637,7 @@
 
   bindFilters();
   bindAppForms();
+  bindDeploymentPolicies();
   bindQuickActions();
   initViewFromHash();
   showModeBanner();
@@ -1428,6 +1647,9 @@
     showModeBanner();
     updateAppForms();
     if (state !== 'api') {
+      try {
+        announcementDismissed = localStorage.getItem(ANNOUNCE_KEY) === '1';
+      } catch (e) { announcementDismissed = false; }
       renderAll();
       return;
     }
@@ -1459,6 +1681,7 @@
         patches: patches.length,
         appPackages: appPackages.length,
         appDeployments: appDeployments.length,
+        deploymentPolicies: depPolicies.length,
         perms: Object.keys(perms)
       };
     }
