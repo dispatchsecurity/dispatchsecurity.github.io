@@ -224,6 +224,19 @@
     return client().issueEndpointJob(id, { type: type, payload: payload || {} });
   }
   function listAgentReleases() { return listWithTotal(API + '/endpoints/releases'); }
+  /* Browser inventory (computed from collected software) and
+     DEX-lite utilization (agent heartbeat samples). Both are
+     summary-plus-items envelopes, not bare lists, so they return
+     the response object as-is. */
+  function getBrowserInventory(params) {
+    return req(q(API + '/endpoints/browser-inventory', params || {}));
+  }
+  function getUtilization(params) {
+    return req(q(API + '/endpoints/utilization', params || {}));
+  }
+  function getEndpointUtilization(id, params) {
+    return req(q(API + '/endpoints/' + encodeURIComponent(id) + '/utilization', params || {}));
+  }
   function listEnrollmentTokens() { return listWithTotal(API + '/endpoints/enrollment-tokens'); }
   function createEnrollmentToken(hours) { return client().createEnrollmentToken(hours || 24); }
   function revokeEnrollmentToken(id) { return client().revokeEnrollmentToken(id); }
@@ -482,6 +495,9 @@
     revokeEndpoint: revokeEndpoint,
     issueEndpointJob: issueEndpointJob,
     listAgentReleases: listAgentReleases,
+    getBrowserInventory: getBrowserInventory,
+    getUtilization: getUtilization,
+    getEndpointUtilization: getEndpointUtilization,
     listEnrollmentTokens: listEnrollmentTokens,
     createEnrollmentToken: createEnrollmentToken,
     revokeEnrollmentToken: revokeEnrollmentToken,

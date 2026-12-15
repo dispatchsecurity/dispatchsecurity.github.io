@@ -66,7 +66,7 @@
     low_memory: {
       label: 'Low total memory',
       threshold: { min: 128, max: 1048576, unit: 'total installed memory in MB', def: 4096 },
-      note: 'This is a capacity floor on total installed memory. NULL does not collect memory utilization, so this never measures memory usage.'
+      note: 'This is a capacity floor on total installed memory, so this rule never measures memory usage. Current memory utilization is in the DEX-lite panel below.'
     },
     critical_patches_missing: {
       label: 'Critical patches missing',

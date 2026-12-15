@@ -695,6 +695,18 @@
   function knowledgeGaps() {
     return req(API + "/knowledge/gaps?include_low_results=true");
   }
+  function listArticleVersions(id) {
+    return req(API + "/knowledge/articles/" + encodeURIComponent(id) + "/versions");
+  }
+  function getArticleVersion(id, versionNumber) {
+    return req(API + "/knowledge/articles/" + encodeURIComponent(id) +
+      "/versions/" + encodeURIComponent(versionNumber));
+  }
+  function restoreArticleVersion(id, versionNumber, changeNote) {
+    return req(API + "/knowledge/articles/" + encodeURIComponent(id) +
+      "/versions/" + encodeURIComponent(versionNumber) + "/restore",
+      { method: "POST", body: { change_note: changeNote || null } });
+  }
   function articleFeedback(id, helpful, comment) {
     return req(API + "/knowledge/articles/" + encodeURIComponent(id) + "/feedback", {
       method: "POST", body: { helpful: !!helpful, comment: comment || "" },
@@ -766,6 +778,12 @@
   function analyticsOverview(days) {
     return req(q(API + "/analytics/overview", { days: days || 30 }));
   }
+  /* Descriptive technician workload and process flow. The backend
+     sorts rows alphabetically and returns no rank or score. */
+  function technicianPerformance(windowDays) {
+    return req(q(API + "/analytics/technician-performance",
+      { window_days: windowDays || 30 }));
+  }
 
   /* ---------------- service level management ---------------- */
   function listBusinessHours() {
@@ -814,6 +832,12 @@
   }
   function resolveSlaBreach(id) {
     return req(API + "/sla/breaches/" + encodeURIComponent(id) + "/resolve", { method: "POST", body: {} });
+  }
+  /* Current on-call holders as an escalation target preview. The
+     backend routes nothing: rules keep their fixed users. */
+  function slaEscalationTargets(params) {
+    return req(q(API + "/sla/escalation-targets",
+      Object.assign({ limit: 500 }, params || {})));
   }
   function listEscalationRules() {
     return req(API + "/sla/escalation-rules");
@@ -3181,6 +3205,9 @@
   NS.updateArticle = updateArticle;
   NS.publishArticle = publishArticle;
   NS.articleFeedback = articleFeedback;
+  NS.listArticleVersions = listArticleVersions;
+  NS.getArticleVersion = getArticleVersion;
+  NS.restoreArticleVersion = restoreArticleVersion;
   NS.topSearches = topSearches;
   NS.knowledgeGaps = knowledgeGaps;
   NS.listCmdbItems = listCmdbItems;
@@ -3201,6 +3228,7 @@
   NS.removeGroupMember = removeGroupMember;
   NS.dashboardsMe = dashboardsMe;
   NS.analyticsOverview = analyticsOverview;
+  NS.technicianPerformance = technicianPerformance;
   NS.listBusinessHours = listBusinessHours;
   NS.createBusinessHours = createBusinessHours;
   NS.updateBusinessHours = updateBusinessHours;
@@ -3215,6 +3243,7 @@
   NS.listSlaWarnings = listSlaWarnings;
   NS.acknowledgeSlaBreach = acknowledgeSlaBreach;
   NS.resolveSlaBreach = resolveSlaBreach;
+  NS.slaEscalationTargets = slaEscalationTargets;
   NS.listEscalationRules = listEscalationRules;
   NS.createEscalationRule = createEscalationRule;
   NS.updateEscalationRule = updateEscalationRule;
