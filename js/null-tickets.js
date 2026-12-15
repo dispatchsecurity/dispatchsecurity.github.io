@@ -499,6 +499,13 @@
   function listProblems() {
     return req(API + "/problems");
   }
+  /* Recurring incident candidates: computed by the backend from the
+     incident tickets visible to the caller. Warning only; listing
+     candidates never creates a problem. */
+  function listRecurringCandidates(params) {
+    return req(q(API + "/problems/recurring-candidates",
+      Object.assign({ window_days: 30, min_count: 3 }, params || {})));
+  }
   function listKnownErrors() {
     return req(API + "/problems/known-errors");
   }
@@ -719,6 +726,13 @@
   function cmdbGraph(id) {
     return req(API + "/cmdb/items/" + encodeURIComponent(id) + "/graph");
   }
+  /* Recorded-field completeness scoring computed by the backend over
+     every CI in the organization. The summary covers all items; the
+     items page is worst first and capped by limit. */
+  function cmdbDataQuality(params) {
+    return req(q(API + "/cmdb/data-quality",
+      Object.assign({ stale_after_days: 90, limit: 10 }, params || {})));
+  }
 
   /* ---------------- assignment groups ---------------- */
   function createGroup(body) {
@@ -786,6 +800,14 @@
   }
   function listSlaBreaches(params) {
     return req(q(API + "/sla/breaches", params || {}));
+  }
+  /* Backend-computed overdue and at-risk legs for visible open
+     tickets. Summary counts cover all visible legs; items are
+     paginated by limit. Default threshold is the next 4 hours,
+     including legs already overdue. */
+  function listSlaWarnings(params) {
+    return req(q(API + "/sla/warnings",
+      Object.assign({ within_minutes: 240, include_overdue: true, limit: 500 }, params || {})));
   }
   function acknowledgeSlaBreach(id) {
     return req(API + "/sla/breaches/" + encodeURIComponent(id) + "/acknowledge", { method: "POST", body: {} });
@@ -3112,6 +3134,7 @@
   NS.mentionAutocomplete = mentionAutocomplete;
   NS.bulkAssign = bulkAssign;
   NS.listProblems = listProblems;
+  NS.listRecurringCandidates = listRecurringCandidates;
   NS.getProblemByNumber = getProblemByNumber;
   NS.listKnownErrors = listKnownErrors;
   NS.createProblem = createProblem;
@@ -3168,6 +3191,7 @@
   NS.createCmdbRelationship = createCmdbRelationship;
   NS.deleteCmdbRelationship = deleteCmdbRelationship;
   NS.cmdbGraph = cmdbGraph;
+  NS.cmdbDataQuality = cmdbDataQuality;
   NS.createGroup = createGroup;
   NS.updateGroup = updateGroup;
   NS.deleteGroup = deleteGroup;
@@ -3188,6 +3212,7 @@
   NS.deleteSlaPolicy = deleteSlaPolicy;
   NS.setDefaultSlaPolicy = setDefaultSlaPolicy;
   NS.listSlaBreaches = listSlaBreaches;
+  NS.listSlaWarnings = listSlaWarnings;
   NS.acknowledgeSlaBreach = acknowledgeSlaBreach;
   NS.resolveSlaBreach = resolveSlaBreach;
   NS.listEscalationRules = listEscalationRules;
