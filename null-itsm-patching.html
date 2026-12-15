@@ -56,6 +56,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
   #null-page-content { font-family: var(--sans); }
   .pw-wrap { max-width: 1180px; }
   .pw-view[hidden] { display: none; }
+  .flabel[hidden] { display: none; }
   .nowrap { white-space: nowrap; }
   .mono { font-family: var(--mono); }
   .dim { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
@@ -164,6 +165,10 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
   .pw-rowbtn:hover { border-color: var(--jade-deep); }
   .pw-checklist { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius:6px; padding: 8px 12px; background: var(--card2); margin: 6px 0 4px; }
   .pw-check { display: block; font-size: 13.5px; padding: 4px 0; cursor: pointer; }
+  .pw-fieldset { border: 0; margin: 10px 0; padding: 0; min-width: 0; }
+  .pw-fieldset legend { font-size:11px; letter-spacing:.02em; font-weight:700; text-transform: uppercase; color: var(--ink2); padding: 0; margin-bottom: 6px; }
+  .pw-checkrow { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+  .pw-checkrow .pw-check { padding: 3px 0; }
   .pw-check input { accent-color: var(--jade-deep); }
   .pw-callout { border: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, var(--card)); border-radius:6px; padding: 12px 14px; font-size: 13px; line-height: 1.5; margin: 12px 0; }
   .pw-callout .pw-check { margin-top: 8px; font-weight: 600; }
@@ -438,19 +443,79 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
       </section>
     </section>
 
-    <!-- ============ MAINTENANCE WINDOWS (planned) ============ -->
+    <!-- ============ MAINTENANCE WINDOWS ============ -->
     <section class="pw-view" data-view="windows" hidden aria-label="Maintenance windows">
-      <div class="pw-view-head"><h2>Maintenance Windows</h2><p>Recurring times when patching is allowed. No maintenance-window backend exists yet.</p></div>
-      <div class="pw-planned">
-        <span class="pw-planned-tag">Planned, no backend yet</span>
-        <p style="margin:0">Maintenance windows are not modelled in the API. The only scheduling the backend supports is <span class="mono">scheduled_at</span> on a deployment.</p>
-        <ul>
-          <li>A deployment with a future scheduled time becomes scheduled, and the server sweep fires it automatically when that time arrives, without further approval.</li>
-          <li>There is no recurring window, no calendar, and no "schedule but require approval before firing" mode.</li>
-          <li>A scheduled deployment will not wake a powered off endpoint. Its jobs wait until the agent checks in.</li>
-        </ul>
-        <p style="margin:12px 0 0"><button type="button" class="null-btn-primary" data-qa="deploy">Create a scheduled deployment</button></p>
-      </div>
+      <div class="pw-view-head"><h2>Maintenance Windows</h2><p>Deployments execute only inside an applicable active window. If no active window applies to an endpoint, execution is unrestricted. Outside its windows, a deployment waits: manual execute is refused and scheduled deployments stay scheduled until a window opens. Reboot is not gated. NULL has no reboot policy backend yet.</p></div>
+      <section class="pw-panel">
+        <div class="pw-panel-head"><div><h3 id="maintWinHeading">Maintenance Windows (0)</h3><p>Recurring weekly windows, stored in the NULL API and shared with your organization. Times are in each window's own timezone. An end time earlier than the start time runs overnight into the next day.</p></div>
+          <div class="pw-tools"><button type="button" class="null-btn-primary" id="btnNewMaintWin">Create Window</button></div>
+        </div>
+        <div id="maintWinBody"><p class="pw-empty">Loading maintenance windows…</p></div>
+        <form id="maintWinForm" class="pw-form" style="margin-top:14px" hidden>
+          <div class="pw-form-row">
+            <label class="flabel"><span class="eyebrow">Window name</span><input class="field" id="maintWinName" placeholder="e.g. Weekend patching" required /></label>
+            <label class="flabel"><span class="eyebrow">Description</span><input class="field" id="maintWinDesc" placeholder="What this window covers" /></label>
+            <label class="flabel"><span class="eyebrow">Timezone (IANA)</span><input class="field" id="maintWinTz" list="maintWinTzList" placeholder="e.g. America/Detroit" required autocomplete="off" /></label>
+            <datalist id="maintWinTzList">
+              <option value="UTC"></option>
+              <option value="America/New_York"></option>
+              <option value="America/Detroit"></option>
+              <option value="America/Chicago"></option>
+              <option value="America/Denver"></option>
+              <option value="America/Phoenix"></option>
+              <option value="America/Los_Angeles"></option>
+              <option value="America/Anchorage"></option>
+              <option value="Pacific/Honolulu"></option>
+              <option value="America/Toronto"></option>
+              <option value="America/Mexico_City"></option>
+              <option value="America/Sao_Paulo"></option>
+              <option value="Europe/London"></option>
+              <option value="Europe/Paris"></option>
+              <option value="Europe/Berlin"></option>
+              <option value="Africa/Cairo"></option>
+              <option value="Asia/Dubai"></option>
+              <option value="Asia/Karachi"></option>
+              <option value="Asia/Kolkata"></option>
+              <option value="Asia/Singapore"></option>
+              <option value="Asia/Shanghai"></option>
+              <option value="Asia/Tokyo"></option>
+              <option value="Australia/Sydney"></option>
+              <option value="Pacific/Auckland"></option>
+            </datalist>
+          </div>
+          <fieldset class="pw-fieldset">
+            <legend>Days of week</legend>
+            <div class="pw-checkrow">
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="0" /> Monday</label>
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="1" /> Tuesday</label>
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="2" /> Wednesday</label>
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="3" /> Thursday</label>
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="4" /> Friday</label>
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="5" /> Saturday</label>
+              <label class="pw-check"><input type="checkbox" name="maintWinDay" value="6" /> Sunday</label>
+            </div>
+          </fieldset>
+          <div class="pw-form-row">
+            <label class="flabel"><span class="eyebrow">Start time</span><input class="field" id="maintWinStart" type="time" required /></label>
+            <label class="flabel"><span class="eyebrow">End time</span><input class="field" id="maintWinEnd" type="time" required /></label>
+            <label class="flabel"><span class="eyebrow">Scope</span><select class="field" id="maintWinScope"><option value="all">All endpoints</option><option value="group">Endpoint group</option><option value="platform">Platform</option></select></label>
+            <label class="flabel" id="maintWinGroupWrap" hidden><span class="eyebrow">Endpoint group</span><select class="field" id="maintWinGroup"></select></label>
+            <label class="flabel" id="maintWinPlatformWrap" hidden><span class="eyebrow">Platform</span><select class="field" id="maintWinPlatform"><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select></label>
+          </div>
+          <p class="dim" style="margin:0 0 4px">If the end time is earlier than the start time, the window runs overnight into the next day. For example, Friday 23:00 to 01:00 covers Friday night into Saturday morning.</p>
+          <fieldset class="pw-fieldset">
+            <legend>Gates</legend>
+            <div class="pw-checkrow">
+              <label class="pw-check"><input type="checkbox" id="maintWinGatesPatch" checked /> Patch deployments</label>
+              <label class="pw-check"><input type="checkbox" id="maintWinGatesApp" checked /> App deployments</label>
+            </div>
+            <p class="dim" style="margin:4px 0 0">At least one is required. Only the ticked deployment types wait for this window.</p>
+          </fieldset>
+          <label class="pw-check"><input type="checkbox" id="maintWinActive" checked /> Window is active</label>
+          <p class="err" id="maintWinErr" role="alert" style="display:none"></p>
+          <div class="formfoot"><button type="button" class="null-btn-ghost" id="maintWinCancel">Cancel</button><button type="submit" class="null-btn-primary" id="maintWinSave">Create window</button></div>
+        </form>
+      </section>
     </section>
 
     <!-- ============ REBOOT POLICY (planned) ============ -->
@@ -500,10 +565,10 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
           { label: 'Patch Catalog', href: '#view-catalog' },
           { label: 'Deployments', href: '#view-deployments' },
           { label: 'Application Distribution', href: '#view-applications' },
-          { label: 'Deployment Policies', href: '#view-policies' }
+          { label: 'Deployment Policies', href: '#view-policies' },
+          { label: 'Maintenance Windows', href: '#view-windows' }
         ] },
         { section: 'Planned', items: [
-          { label: 'Maintenance Windows', href: '#view-windows' },
           { label: 'Reboot Policy', href: '#view-reboot' }
         ] }
       ],
