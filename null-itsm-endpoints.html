@@ -496,6 +496,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </form>
       </section>
 
+      <section class="bd-panel" id="browserInventory" aria-label="Browser inventory">
+        <h2>Browser Inventory</h2>
+        <p class="bd-copy">Known browsers detected in the latest software inventory each agent collected, with the version exactly as collected. This is inventory only: NULL does not restrict browsers, manage extensions, or filter web traffic, and no enforcement is claimed. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having no browsers.</p>
+        <div id="browserInventoryBody" role="status" aria-live="polite"><p class="bd-state">Loading browser inventory…</p></div>
+      </section>
+
+      <section class="bd-panel" id="dexLite" aria-label="Endpoint utilization">
+        <h2>Endpoint Utilization (DEX-lite)</h2>
+        <p class="bd-copy">The latest CPU, memory, and fullest-disk sample each agent reported on its 30-minute heartbeat. A sample older than 90 minutes is labelled stale with its age and is never shown as live. No sample means unknown, never zero utilization. Attention thresholds (CPU or memory at or above 85%, disk at or above 90%) are descriptive defaults only: there is no experience score, and battery and application performance are not collected.</p>
+        <div id="dexBody" role="status" aria-live="polite"><p class="bd-state">Loading utilization…</p></div>
+      </section>
+
       <section class="yourdevices" aria-label="Your devices">
         <div class="yd-head"><h2>Your Devices</h2></div>
         <div class="yd-grid">
@@ -1708,6 +1720,7 @@ var epBootTries = 0;
 <script src="js/null-tickets.js"></script>
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-inventory-alerts.js"></script>
+<script src="js/null-browser-dex.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

@@ -565,6 +565,11 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     <button type="button" id="helpNo">No, not really</button>
     <span id="helpCount" style="font-weight:400;color:var(--muted)"></span>
   </div>
+  <section id="rVersions" aria-label="Version history" style="margin-top:22px;border-top:1px solid var(--line);padding-top:16px">
+    <h3 style="margin:0 0 6px;font-size:15px">Version history</h3>
+    <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted);line-height:1.5">Snapshots of this article, newest first. Restoring copies an older version into a new version. It does not change whether the article is published, and earlier versions stay recorded.</p>
+    <div id="rVersionList"><p style="margin:0;font-size:13px;color:var(--muted)">Open an article to see its version history.</p></div>
+  </section>
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -575,7 +580,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   var ALL_ARTICLES = []; /* unfiltered set; figures are computed from this */
   var byId = {};
   var apiMode = false;
-  var permsKnown = false, canCreateArticle = false, canPublishArticle = false;
+  var permsKnown = false, canCreateArticle = false, canPublishArticle = false, canManageArticle = false;
   function applyPermGating(){
     var cb = document.getElementById('createArticleBtn');
     if(cb) cb.hidden = apiMode && !(permsKnown && canCreateArticle);
@@ -949,6 +954,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       '<p style="margin:0 0 14px;font-size:13px;color:var(--muted)">Saved as a draft in your organization. Publish it from the reader when it is ready.</p>' +
       '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:10px">Title<input id="kbNewTitle" type="text" style="display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit"></label>' +
       '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:10px">Category<input id="kbNewCat" type="text" value="General" style="display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit"></label>' +
+      '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:10px">Change note (optional)<input id="kbNewNote" type="text" maxlength="500" placeholder="Recorded on version 1" style="display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit"></label>' +
       '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:14px">Body<textarea id="kbNewBody" rows="8" style="display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit"></textarea></label>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end">' +
       '<button type="button" id="kbNewCancel" style="padding:9px 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer">Cancel</button>' +
@@ -967,6 +973,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         title: title,
         category: wrap.querySelector('#kbNewCat').value.trim() || 'General',
         body: wrap.querySelector('#kbNewBody').value,
+        change_note: wrap.querySelector('#kbNewNote').value.trim(),
         tags: []
       }).then(function(){
         close();
@@ -1047,6 +1054,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       rel.appendChild(pub);
     }
     renderHelpCount(a);
+    loadVersionHistory(a);
     document.getElementById('helpYes').classList.remove('picked');
     document.getElementById('helpNo').classList.remove('picked');
     reader.classList.add('open'); rScrim.classList.add('show');
@@ -1069,6 +1077,199 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           ' views (may be stale: the view count could not be refreshed) · ' + a.status;
       });
     }
+  }
+  /* --- Version history (migration 0059) --- */
+  function versionSourceLabel(source){
+    return { created: 'Created', updated: 'Edited', published: 'Published',
+             restored: 'Restored', backfilled: 'Backfilled' }[source] || source || '';
+  }
+  function versionWhen(iso){
+    if(!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d.getTime()) ? '' :
+      d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric',
+                                    hour: 'numeric', minute: '2-digit' });
+  }
+  function versionNoteEl(text){
+    var el = document.createElement('p');
+    el.style.cssText = 'margin:0;font-size:13px;color:var(--muted);line-height:1.5';
+    el.textContent = text;
+    return el;
+  }
+  function loadVersionHistory(a){
+    var box = document.getElementById('rVersionList');
+    if(!box || !a) return;
+    box.innerHTML = '';
+    if(!apiMode){
+      box.appendChild(versionNoteEl('Version history is recorded by the live backend. The demo knowledge base records none, and nothing here is saved.'));
+      return;
+    }
+    if(!window.NULLTickets.listArticleVersions){
+      box.appendChild(versionNoteEl('Version history is unavailable in this client build.'));
+      return;
+    }
+    box.appendChild(versionNoteEl('Loading version history…'));
+    var articleId = a.id;
+    window.NULLTickets.listArticleVersions(articleId).then(function(rows){
+      if(!current || current.id !== articleId) return;
+      renderVersionHistory(a, rows || []);
+    }).catch(function(err){
+      if(!current || current.id !== articleId) return;
+      box.innerHTML = '';
+      box.appendChild(versionNoteEl('Version history could not be loaded: ' +
+        window.NULLTickets.errMessage(err) +
+        ' This does not mean the article has no versions.'));
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry';
+      retry.style.cssText = 'margin-top:10px;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer';
+      retry.addEventListener('click', function(){ loadVersionHistory(a); });
+      box.appendChild(retry);
+    });
+  }
+  function renderVersionHistory(a, rows){
+    var box = document.getElementById('rVersionList');
+    box.innerHTML = '';
+    if(!rows.length){
+      box.appendChild(versionNoteEl('No versions recorded for this article yet. A version is recorded when the article is created or edited.'));
+      return;
+    }
+    if(permsKnown && !canManageArticle){
+      var gate = versionNoteEl('You can read this history. Restoring a version needs knowledge manage access.');
+      gate.style.marginBottom = '10px';
+      box.appendChild(gate);
+    }
+    rows.forEach(function(v){
+      var row = document.createElement('div');
+      row.className = 'kb-version-row';
+      row.style.cssText = 'border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px';
+      var head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;gap:10px;align-items:baseline';
+      var title = document.createElement('strong');
+      title.style.fontSize = '13.5px';
+      title.textContent = 'Version ' + v.version_number +
+        (v.restored_from_version_number ? ' (restored from version ' + v.restored_from_version_number + ')' : '');
+      var when = document.createElement('span');
+      when.style.cssText = 'font-size:12px;color:var(--muted);white-space:nowrap';
+      when.textContent = versionWhen(v.created_at);
+      head.appendChild(title); head.appendChild(when);
+      row.appendChild(head);
+      var meta = document.createElement('p');
+      meta.style.cssText = 'margin:5px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5';
+      meta.textContent = versionSourceLabel(v.source) + ' · ' +
+        (v.status ? v.status.charAt(0).toUpperCase() + v.status.slice(1) : '') + ' · ' +
+        (v.author_name || 'Author not recorded');
+      row.appendChild(meta);
+      if(v.change_note){
+        var note = document.createElement('p');
+        note.style.cssText = 'margin:5px 0 0;font-size:12.5px;line-height:1.5';
+        note.textContent = v.change_note;
+        row.appendChild(note);
+      }
+      var actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap';
+      var viewBtn = document.createElement('button');
+      viewBtn.type = 'button';
+      viewBtn.textContent = 'View version ' + v.version_number;
+      viewBtn.style.cssText = 'padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer';
+      var detail = document.createElement('div');
+      detail.hidden = true;
+      detail.style.cssText = 'margin-top:12px;border-top:1px solid var(--line);padding-top:12px';
+      viewBtn.addEventListener('click', function(){
+        if(!detail.hidden){ detail.hidden = true; viewBtn.textContent = 'View version ' + v.version_number; return; }
+        detail.hidden = false;
+        viewBtn.textContent = 'Hide version ' + v.version_number;
+        if(detail.getAttribute('data-loaded')) return;
+        detail.innerHTML = '';
+        detail.appendChild(versionNoteEl('Loading version ' + v.version_number + '…'));
+        window.NULLTickets.getArticleVersion(a.id, v.version_number).then(function(full){
+          detail.setAttribute('data-loaded', '1');
+          detail.innerHTML = '';
+          var h = document.createElement('h4');
+          h.style.cssText = 'margin:0 0 4px;font-size:14px';
+          h.textContent = full.title;
+          detail.appendChild(h);
+          var sub = document.createElement('p');
+          sub.style.cssText = 'margin:0 0 10px;font-size:12px;color:var(--muted)';
+          sub.textContent = (full.category || 'General') +
+            ((full.tags && full.tags.length) ? ' · Tags: ' + full.tags.join(', ') : '') +
+            ' · Read-only snapshot';
+          detail.appendChild(sub);
+          var paras = String(full.body || '').split(/\n{2,}/).filter(Boolean);
+          (paras.length ? paras : ['No body text recorded for this version.']).forEach(function(text){
+            var para = document.createElement('p');
+            para.style.cssText = 'margin:0 0 10px;font-size:13px;line-height:1.6;white-space:pre-wrap';
+            para.textContent = text;
+            detail.appendChild(para);
+          });
+        }).catch(function(err){
+          detail.innerHTML = '';
+          detail.appendChild(versionNoteEl('Version ' + v.version_number +
+            ' could not be loaded: ' + window.NULLTickets.errMessage(err)));
+        });
+      });
+      actions.appendChild(viewBtn);
+      if(permsKnown && canManageArticle){
+        var restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.textContent = 'Restore version ' + v.version_number;
+        restoreBtn.style.cssText = 'padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer';
+        restoreBtn.addEventListener('click', function(){ confirmRestoreVersion(a, v); });
+        actions.appendChild(restoreBtn);
+      }
+      row.appendChild(actions);
+      row.appendChild(detail);
+      box.appendChild(row);
+    });
+  }
+  function confirmRestoreVersion(a, v){
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:18px';
+    wrap.innerHTML =
+      '<div role="dialog" aria-modal="true" aria-label="Restore version" style="background:var(--card);color:var(--ink);border-radius:10px;max-width:520px;width:100%;padding:22px;max-height:90vh;overflow:auto">' +
+      '<h2 style="margin:0 0 6px;font-size:18px">Restore version ' + esc(v.version_number) + '?</h2>' +
+      '<p style="margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.55">The title, body, category, tags, and slug from version ' + esc(v.version_number) + ' will become the current article, saved as a new version. Earlier versions stay recorded, so this can be undone by restoring again. Whether the article is published does not change.</p>' +
+      '<label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:14px">Change note (optional)<input id="kbRestoreNote" type="text" maxlength="500" style="display:block;width:100%;margin-top:5px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit"></label>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+      '<button type="button" id="kbRestoreCancel" style="padding:9px 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;cursor:pointer">Cancel</button>' +
+      '<button type="button" id="kbRestoreConfirm" style="padding:9px 16px;border:0;border-radius:6px;background:var(--purple,#97ba9c);color:#fff;font:inherit;font-weight:700;cursor:pointer">Restore as new version</button></div></div>';
+    document.body.appendChild(wrap);
+    var cancelBtn = wrap.querySelector('#kbRestoreCancel');
+    var confirmBtn = wrap.querySelector('#kbRestoreConfirm');
+    function close(){ wrap.remove(); }
+    wrap.addEventListener('click', function(e){ if(e.target === wrap) close(); });
+    cancelBtn.addEventListener('click', close);
+    cancelBtn.focus();
+    confirmBtn.addEventListener('click', function(){
+      confirmBtn.disabled = true; cancelBtn.disabled = true;
+      var note = wrap.querySelector('#kbRestoreNote').value.trim();
+      window.NULLTickets.restoreArticleVersion(a.id, v.version_number, note || null).then(function(fresh){
+        close();
+        show('Version ' + v.version_number + ' restored as a new version.');
+        var mapped = mapArticle(fresh);
+        [ALL_ARTICLES, ARTICLES].forEach(function(list){
+          list.forEach(function(x, i){ if(x.id === mapped.id) list[i] = mapped; });
+        });
+        byId[mapped.id] = mapped;
+        current = mapped;
+        document.getElementById('rCat').textContent = mapped.cat + ' · ' + (mapped.slug || '');
+        document.getElementById('rTitle').textContent = mapped.title;
+        document.getElementById('rMeta').textContent = 'Updated ' + mapped.updated + ' · ' + mapped.views.toLocaleString() + ' views · ' + mapped.status;
+        var bodyEl = document.getElementById('rBody');
+        bodyEl.innerHTML = '';
+        (mapped.body.length ? mapped.body : ['No body text recorded for this article.']).forEach(function(text){
+          var li = document.createElement('li');
+          li.textContent = text;
+          bodyEl.appendChild(li);
+        });
+        renderHelpCount(mapped);
+        renderCards();
+        loadVersionHistory(mapped);
+      }).catch(function(err){
+        confirmBtn.disabled = false; cancelBtn.disabled = false;
+        show('Could not restore version ' + v.version_number + ': ' + window.NULLTickets.errMessage(err));
+      });
+    });
   }
   function renderHelpCount(a){
     var el = document.getElementById('helpCount');
@@ -1172,6 +1373,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           permsKnown = true;
           canCreateArticle = window.NULLTickets.hasPerm('knowledge:create');
           canPublishArticle = window.NULLTickets.hasPerm('knowledge:publish');
+          canManageArticle = window.NULLTickets.hasPerm('knowledge:manage');
           applyPermGating();
           if(!canCreateArticle || !canPublishArticle){
             var pn = document.getElementById('kbPermNote');

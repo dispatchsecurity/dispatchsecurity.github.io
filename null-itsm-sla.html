@@ -269,7 +269,10 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     </header>
     <div class="body">
       <p class="panel-note">Rules run in the same five-minute sweep that detects breaches. Each rule fires at most once per ticket. Acknowledging a breach does not stop a rule from firing.</p>
-      <div id="rulesBody"></div>
+      <h3 style="margin:0 0 6px;font-size:14px">On-call escalation target preview</h3>
+      <p class="panel-note" id="oncallTargetsNote">Preview only: this shows who currently holds each on-call schedule. Escalation rules still notify and reassign their configured fixed users, with the ticket assignee or requester as the notify fallback. No rule is routed to the on-call holder yet, and there is no paging, SMS, or push.</p>
+      <div id="oncallTargetsBody"></div>
+      <div id="rulesBody" style="margin-top:16px"></div>
     </div>
   </section>
 
@@ -442,6 +445,12 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   var warningsState = { loaded: false, loading: false, error: "", total: 0,
     overdueCount: 0, atRiskCount: 0, items: [], withinMinutes: 240 };
   var warningsSeq = 0;
+  /* On-call target preview loads separately, like warnings: a
+     failure (including a 403 without on-call read access) leaves
+     breaches, policies, calendars, and rules working, and never
+     renders as nobody on call. */
+  var targetsState = { loaded: false, loading: false, error: "", data: null };
+  var targetsSeq = 0;
   var matrixState = { loaded: false, error: "", orgId: "", matrix: null, overrides: {}, defaults: {} };
   var IMPACTS = ["high", "medium", "low"];
   var URGENCIES = ["high", "medium", "low"];
@@ -796,6 +805,69 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     $("hoursBody").innerHTML = tableHtml(["Calendar", "Timezone", "Schedule", "Holidays", "Actions"], html);
   }
 
+  function renderOncallTargets() {
+    var body = $("oncallTargetsBody");
+    if (!body) return;
+    if (!apiMode) {
+      body.innerHTML = emptyRow("No on-call target preview in the demo view. Sign in to a live workspace to see who currently holds each schedule.");
+      return;
+    }
+    if (targetsState.error) {
+      body.innerHTML = '<div class="empty" role="alert">Could not load the on-call target preview: ' +
+        esc(targetsState.error) +
+        ' <button type="button" class="btn" id="oncallTargetsRetry">Retry on-call preview</button></div>';
+      var retry = $("oncallTargetsRetry");
+      if (retry) retry.addEventListener("click", loadOncallTargets);
+      return;
+    }
+    if (!targetsState.loaded) {
+      body.innerHTML = emptyRow("Loading the on-call target preview from the backend.");
+      return;
+    }
+    var data = targetsState.data || {};
+    var schedules = data.schedules || [];
+    var rules = data.escalation_rules || {};
+    var note = $("oncallTargetsNote");
+    if (note) {
+      note.textContent = "Preview only: this shows who currently holds each on-call schedule. " +
+        "Escalation rules still notify and reassign their configured fixed users (" +
+        (rules.fixed_user_actions || 0) + " fixed-user action(s) across " +
+        (rules.active || 0) + " active rule(s)), with the ticket assignee or requester as the notify fallback (" +
+        (rules.fallback_notify_actions || 0) + " fallback notify action(s)). " +
+        "No rule is routed to the on-call holder yet, and there is no paging, SMS, or push.";
+    }
+    if (!schedules.length) {
+      body.innerHTML = emptyRow("No on-call schedules exist in this organization, so there is no current holder to preview.");
+      return;
+    }
+    var html = schedules.map(function (row) {
+      var holder;
+      if (row.target_status === "current_holder" && row.holder) {
+        holder = '<span class="cell-main">' + esc(row.holder.full_name) + "</span>" +
+          '<span class="cell-sub"> via ' + esc(row.holder_source || "rotation") +
+          (row.shift_end ? ", until " + esc(fmtTime(row.shift_end)) : "") + "</span>" +
+          (row.holder_is_active_member === false
+            ? '<span class="cell-sub"> Not an active organization member.</span>' : "");
+      } else if (row.target_status === "schedule_inactive") {
+        holder = '<span class="cell-sub">Schedule inactive, no current holder.</span>';
+      } else {
+        holder = '<span class="cell-sub">No current holder.</span>';
+      }
+      var next = row.next_holder
+        ? esc(row.next_holder.full_name)
+        : '<span class="cell-sub">Not recorded</span>';
+      return "<tr>" +
+        '<td data-label="Schedule"><span class="cell-main">' + esc(row.schedule_name) + "</span>" +
+          (row.is_active ? "" : ' <span class="pill inactive">Inactive</span>') + "</td>" +
+        '<td data-label="Current holder (preview)">' + holder + "</td>" +
+        '<td data-label="Next holder">' + next + "</td>" +
+        '<td data-label="Timezone">' + esc(row.timezone || "UTC") + "</td>" +
+        "</tr>";
+    }).join("");
+    body.innerHTML = tableHtml(
+      ["Schedule", "Current holder (preview)", "Next holder", "Timezone"], html);
+  }
+
   function renderRules() {
     if (!apiMode) {
       $("rulesBody").innerHTML = emptyRow("No escalation rules in the demo view. Sign in to a live workspace to manage escalation rules.");
@@ -993,6 +1065,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     renderAtRisk();
     renderPolicies();
     renderHours();
+    renderOncallTargets();
     renderRules();
     renderMatrix();
     document.querySelectorAll("[data-manage]").forEach(function (el) {
@@ -1050,6 +1123,33 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     });
   }
 
+  function loadOncallTargets() {
+    if (!apiMode) return Promise.resolve();
+    var seq = ++targetsSeq;
+    targetsState.loading = true;
+    targetsState.error = "";
+    renderOncallTargets();
+    return window.NULLTickets.slaEscalationTargets({ limit: 500 }).then(function (res) {
+      if (seq !== targetsSeq) return;
+      if (!res || !Array.isArray(res.schedules) || !res.summary ||
+          res.routing !== "preview_only") {
+        throw new Error("The backend returned an unexpected on-call target preview response.");
+      }
+      targetsState.loaded = true;
+      targetsState.loading = false;
+      targetsState.error = "";
+      targetsState.data = res;
+      renderOncallTargets();
+    }).catch(function (err) {
+      if (seq !== targetsSeq) return;
+      targetsState.loaded = false;
+      targetsState.loading = false;
+      targetsState.error = window.NULLTickets.errMessage(err);
+      targetsState.data = null;
+      renderOncallTargets();
+    });
+  }
+
   function loadSla() {
     var seq = ++loadSeq;
     markStale("kpiGrid", true);
@@ -1058,6 +1158,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
        and after-write messages do not claim success while warnings
        are loading or have failed. */
     var warningsPromise = loadSlaWarnings();
+    var targetsPromise = loadOncallTargets();
     var NT = window.NULLTickets;
     var mainPromise = Promise.all([
       NT.listSlaBreaches(),
@@ -1095,7 +1196,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       renderAll();
       return false;
     });
-    return Promise.all([mainPromise, warningsPromise]).then(function (res) { return res[0]; });
+    return Promise.all([mainPromise, warningsPromise, targetsPromise]).then(function (res) { return res[0]; });
   }
 
   function guardManage() {

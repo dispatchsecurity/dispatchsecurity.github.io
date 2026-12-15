@@ -778,6 +778,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
             </section>
           </div>
 
+          <section class="panel" aria-labelledby="techTitle" style="margin-top:16px">
+            <header>
+              <h2 id="techTitle">Technician Workload and Process Flow</h2>
+              <span class="eyebrow" id="techCaption">Descriptive counts only</span>
+            </header>
+            <div class="body">
+              <p class="sub" id="techNote">Counts describe recorded work in the selected window. Technicians are listed alphabetically: there is no ranking or score. Assigned, open, and resolved counts cover tickets created in the window grouped by current assignee, so the current assignee is not claimed to be who resolved a ticket. Recorded assignments come from assignment history, and status transitions and dwell come from recorded timeline events fully inside the window.</p>
+              <div id="techBody"><p class="sub">Demo view: no technician figures are shown. Sign in to a live workspace to load recorded workload and process flow.</p></div>
+              <div id="techFlow"></div>
+            </div>
+          </section>
+
           <div class="page-foot">
             <span>NULL ITSM — REPORTS &amp; ANALYTICS</span>
             <span id="footRange">LAST 30 DAYS</span>
@@ -951,6 +963,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         var apiMode = false;
         var liveData = null;
         var loadSeq = 0;
+        var techState = { loaded: false, loading: false, error: "", data: null };
+        var techSeq = 0;
         function markStale(id, state) {
           if (window.NULLTickets && window.NULLTickets.markStale) window.NULLTickets.markStale(id, state);
         }
@@ -1229,6 +1243,129 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           }).join("");
         }
 
+        /* ---------- technician workload and process flow ----------
+           Descriptive only: alphabetical rows, no ranking or score.
+           Loads separately so a failure (including a 403 for a role
+           without reports or ticket read access) never breaks the
+           overview figures, and never renders as zero. */
+        function techStatusLabel(status) {
+          return String(status || "").replace(/_/g, " ");
+        }
+        function renderTechnicians() {
+          var body = document.getElementById("techBody");
+          var flow = document.getElementById("techFlow");
+          if (!body || !flow) return;
+          if (!apiMode) {
+            body.innerHTML = '<p class="sub">Demo view: no technician figures are shown. Sign in to a live workspace to load recorded workload and process flow.</p>';
+            flow.innerHTML = "";
+            return;
+          }
+          if (techState.error) {
+            body.innerHTML = '<p class="sub" role="alert">Technician workload could not be loaded: ' +
+              esc(techState.error) + '</p>' +
+              '<button type="button" class="btn-outline" id="techRetry">Retry technician workload</button>';
+            flow.innerHTML = "";
+            var retry = document.getElementById("techRetry");
+            if (retry) retry.addEventListener("click", loadTechnicians);
+            return;
+          }
+          if (!techState.loaded) {
+            body.innerHTML = '<p class="sub">Loading technician workload from the backend.</p>';
+            flow.innerHTML = "";
+            return;
+          }
+          var data = techState.data || {};
+          var rows = data.technicians || [];
+          var summary = data.summary || {};
+          var caption = document.getElementById("techCaption");
+          if (caption) {
+            caption.textContent = fmt(summary.tickets_created || 0) +
+              " tickets created in window, " +
+              fmt(summary.unassigned_tickets || 0) + " currently unassigned";
+          }
+          if (!rows.length) {
+            body.innerHTML = '<p class="sub">No technician has assigned tickets created in this window, and no recorded assignments fall in it.</p>';
+          } else {
+            body.innerHTML = '<table class="itsm"><thead><tr>' +
+              '<th scope="col">Technician</th>' +
+              '<th scope="col">Assigned in window</th>' +
+              '<th scope="col">Open</th>' +
+              '<th scope="col">Resolved or closed</th>' +
+              '<th scope="col">Median resolution</th>' +
+              '<th scope="col">Reopened in window</th>' +
+              '<th scope="col">Recorded assignments</th>' +
+              '</tr></thead><tbody>' +
+              rows.map(function (row) {
+                return "<tr>" +
+                  '<td data-label="Technician">' + esc(row.full_name) + "</td>" +
+                  '<td data-label="Assigned in window"><span class="num">' + fmt(row.assigned_count || 0) + "</span></td>" +
+                  '<td data-label="Open"><span class="num">' + fmt(row.open_count || 0) + "</span></td>" +
+                  '<td data-label="Resolved or closed"><span class="num">' + fmt(row.resolved_count || 0) + "</span></td>" +
+                  '<td data-label="Median resolution">' +
+                    (row.median_resolution_seconds == null
+                      ? "Not recorded"
+                      : duration(row.median_resolution_seconds) +
+                        " (" + fmt(row.resolution_sample_size || 0) + " tickets)") +
+                  "</td>" +
+                  '<td data-label="Reopened in window"><span class="num">' + fmt(row.reopened_ticket_count || 0) + "</span></td>" +
+                  '<td data-label="Recorded assignments"><span class="num">' + fmt(row.recorded_assignments_in_window || 0) + "</span></td>" +
+                  "</tr>";
+              }).join("") + "</tbody></table>";
+          }
+          var pf = data.process_flow || {};
+          var transitions = pf.transitions || [];
+          var dwell = pf.dwell || [];
+          var flowHtml = '<p class="sub" style="margin-top:12px"><strong>Recorded status transitions in window:</strong> ';
+          flowHtml += transitions.length
+            ? transitions.map(function (t) {
+                return esc(techStatusLabel(t.from_status)) + " to " +
+                  esc(techStatusLabel(t.to_status)) + ": " + fmt(t.count || 0);
+              }).join("; ") + "."
+            : "none recorded.";
+          if (pf.transitions_without_recorded_states) {
+            flowHtml += " " + fmt(pf.transitions_without_recorded_states) +
+              " recorded transition(s) did not store their states and are not guessed.";
+          }
+          flowHtml += '</p><p class="sub"><strong>Median time in status</strong> (completed intervals fully inside the window): ';
+          flowHtml += dwell.length
+            ? dwell.map(function (d) {
+                return esc(techStatusLabel(d.status)) + ": " +
+                  (d.median_dwell_seconds == null ? "not recorded"
+                    : duration(d.median_dwell_seconds)) +
+                  " (" + fmt(d.completed_intervals || 0) + " intervals)";
+              }).join("; ") + "."
+            : "no completed interval falls fully inside the window.";
+          flowHtml += "</p>";
+          flow.innerHTML = flowHtml;
+        }
+        function loadTechnicians() {
+          if (!apiMode) { renderTechnicians(); return Promise.resolve(); }
+          var seq = ++techSeq;
+          var days = current;
+          techState.loading = true;
+          techState.error = "";
+          renderTechnicians();
+          return window.NULLTickets.technicianPerformance(days).then(function (data) {
+            if (seq !== techSeq || days !== current) return;
+            if (!data || !Array.isArray(data.technicians) || !data.summary ||
+                !data.process_flow) {
+              throw new Error("The backend returned an unexpected technician workload response.");
+            }
+            techState.loaded = true;
+            techState.loading = false;
+            techState.error = "";
+            techState.data = data;
+            renderTechnicians();
+          }).catch(function (err) {
+            if (seq !== techSeq) return;
+            techState.loaded = false;
+            techState.loading = false;
+            techState.error = window.NULLTickets.errMessage(err);
+            techState.data = null;
+            renderTechnicians();
+          });
+        }
+
         function setNote(text) {
           var note = document.getElementById("analyticsNote");
           if (note) note.textContent = text;
@@ -1274,8 +1411,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
         document.getElementById("range").addEventListener("change", function (e) {
           current = e.target.value;
-          if (apiMode) loadAnalytics();
-          else render();
+          if (apiMode) { loadAnalytics(); loadTechnicians(); }
+          else { render(); renderTechnicians(); }
         });
         /* The old top-bar search is gone; the shell fires null-shell:search on Enter.
            Filter the category breakdown the same way the old search did. */
@@ -1351,6 +1488,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
               window.NULLTickets.initBell();
               window.NULLTickets.me().catch(function (err) { setNote("Your identity could not be loaded: " + window.NULLTickets.errMessage(err)); });
               loadAnalytics();
+              loadTechnicians();
             } else if (st === "down") {
               window.NULLTickets.showApiBanner("down");
               setNote("The backend is unreachable, so live analytics cannot load. Figures below are empty placeholders, not your organization data.");
