@@ -45,7 +45,15 @@
    - Deployment policies are real API records (migration 0051), but
      delivery is not connected: no MDM/DDM channel and no agent
      OS-update enforcement job exist, and the UI labels that.
-   - HONEST GAPS (no backend): maintenance windows, reboot
+   - Maintenance windows are real API records
+     (/api/v1/maintenance-windows, read patching:read, write
+     patching:deploy) and gate deployment execution server-side:
+     an applicable active window must be open, no applicable active
+     window means unrestricted, and outside its windows a deployment
+     waits (manual execute refused, scheduled stays scheduled).
+     Reboot is not gated by them. Demo mode stores no windows and
+     never mutates server or demo data.
+   - HONEST GAPS (no backend): reboot
      policy, vendor feed / patch repository,
      test groups and auto-approve, pre/post-deployment activities, user
      deferral, Wake on LAN, deployment editing, per-item retry / pause /
@@ -62,6 +70,8 @@
   var endpoints = [], findings = [], scans = [], deployments = [], patches = [];
   var appPackages = [], appDeployments = [];
   var depPolicies = [], depPoliciesError = null, depGroups = [];
+  var maintWindows = [], maintWindowsError = null,
+    maintWindowsErrorStatus = null, maintWindowsLoaded = false;
   var reliability = null, reliabilityError = null;
   var announcementDismissed = null; // null = unknown, do not show yet
   var perms = {}, permsLoaded = false, mode = 'loading';
@@ -248,6 +258,7 @@
     else if (name === 'deployments') renderDeployments();
     else if (name === 'applications') renderApplications();
     else if (name === 'policies') { renderDeploymentPolicies(); renderDraftPolicies(); }
+    else if (name === 'windows') renderMaintenanceWindows();
   }
 
   function renderAll() {
@@ -1667,6 +1678,366 @@
     });
   }
 
+  /* --------------------------------------------------- maintenance windows */
+  /* Real API records via the local req() helper (same pattern as the
+     reliability read): the shared client in js/null-endpoints.js has no
+     maintenance-window wrapper, and this file never edits it. Reads
+     need patching:read, writes patching:deploy. Actions stay visible
+     in API mode (the deployment policies pattern) and a 403 from the
+     API is surfaced in place, not pre-hidden. Demo mode stores no
+     windows, shows no sample data, and never mutates anything. */
+  var maintWinEditingId = null;
+  var DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  function maintWinRows(data) {
+    /* House list shape is {items: [...]} (see listWithTotal in
+       js/null-endpoints.js); a bare array is accepted too. Anything
+       else is a load failure, never silently an empty list. */
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.items)) return data.items;
+    throw new Error('The maintenance windows response was not a list.');
+  }
+  function loadMaintenanceWindows() {
+    return req('/api/v1/maintenance-windows').then(function (data) {
+      maintWindows = maintWinRows(data);
+      maintWindowsError = null;
+      maintWindowsErrorStatus = null;
+      maintWindowsLoaded = true;
+    }).catch(function (err) {
+      /* Keep any previously loaded rows: they render under the error,
+         labelled by it, instead of silently becoming empty. */
+      maintWindowsError = E.errMessage(err);
+      maintWindowsErrorStatus = err && err.status ? Number(err.status) : null;
+    });
+  }
+  function maintWinErrText(err, action) {
+    var server = E.errMessage(err);
+    var status = err && err.status ? Number(err.status) : null;
+    if (status === 403) {
+      return 'You do not have permission to ' + action + ' maintenance windows. ' +
+        (action === 'view'
+          ? 'Viewing needs patching read access (patching:read).'
+          : 'Saving and deleting need patch deploy access (patching:deploy).') +
+        ' Server said: ' + server;
+    }
+    if (status === 409) {
+      return 'A maintenance window with this name already exists. Pick a different name. Server said: ' + server;
+    }
+    if (status === 404) {
+      return 'This maintenance window no longer exists, or it is not in your organization. Refresh and try again. Server said: ' + server;
+    }
+    return server;
+  }
+
+  function maintWinDays(win) {
+    if (!Array.isArray(win.days_of_week)) return [];
+    return win.days_of_week.map(function (d) { return Number(d); })
+      .filter(function (d) { return d >= 0 && d <= 6; })
+      .sort(function (a, b) { return a - b; });
+  }
+  function maintWinSchedule(win) {
+    var days = maintWinDays(win);
+    var dayText = days.length === 7 ? 'Every day'
+      : days.length ? days.map(function (d) { return DAY_NAMES[d]; }).join(', ')
+      : 'No days recorded';
+    var start = String(win.start_time || '').slice(0, 5);
+    var end = String(win.end_time || '').slice(0, 5);
+    var text = dayText + ' ' + (start || 'Not recorded') + '-' + (end || 'Not recorded') +
+      (win.timezone ? ' ' + win.timezone : '');
+    var overnight = start && end && end < start;
+    return esc(text) + (overnight
+      ? '<span class="pw-rel-sub">Runs overnight into the next day</span>' : '');
+  }
+  function maintWinScope(win, groupName) {
+    if (win.scope_type === 'group') {
+      return 'Endpoint group: ' + esc(win.target_group_id
+        ? (groupName[win.target_group_id] || '(group not loaded)') : '(no group recorded)');
+    }
+    if (win.scope_type === 'platform') {
+      var label = { windows: 'Windows', macos: 'macOS', linux: 'Linux' }[win.platform];
+      return 'Platform: ' + esc(label || win.platform || 'Not recorded');
+    }
+    if (win.scope_type === 'all') return 'All endpoints';
+    return esc(win.scope_type || 'Not recorded');
+  }
+  function maintWinGates(win) {
+    if (win.gates_patch_deployments && win.gates_app_deployments) {
+      return 'Patch and app deployments';
+    }
+    if (win.gates_patch_deployments) return 'Patch deployments';
+    if (win.gates_app_deployments) return 'App deployments';
+    return 'None recorded';
+  }
+  function maintWinStatus(win) {
+    if (!win.is_active) {
+      return '<span class="st st-neutral">Inactive</span>' +
+        '<span class="pw-rel-sub">Does not gate deployments</span>';
+    }
+    if (typeof win.is_open_now !== 'boolean') {
+      return '<span class="dim">Not recorded</span>';
+    }
+    if (win.is_open_now) return '<span class="st st-ok">Open now</span>';
+    var next = win.next_open_at
+      ? 'Next opens ' + E.fmtDateTime(win.next_open_at) + ' (your local time)'
+      : 'Next opening not recorded';
+    return '<span class="st st-warn">Closed</span>' +
+      '<span class="pw-rel-sub">' + esc(next) + '</span>';
+  }
+
+  function renderMaintenanceWindows() {
+    var host = $('maintWinBody');
+    if (!host) return;
+    var heading = $('maintWinHeading');
+    if (heading) heading.textContent = 'Maintenance Windows (' + maintWindows.length + ')';
+    if (mode === 'loading') {
+      host.innerHTML = '<p class="pw-empty">Loading maintenance windows…</p>';
+      return;
+    }
+    if (mode !== 'api') {
+      host.innerHTML = '<p class="pw-empty">' + (mode === 'demo'
+        ? 'Demonstration workspace: no maintenance windows are stored here, and nothing here gates deployments. Sign in against a live backend to create real windows.'
+        : 'No live API session, so maintenance windows cannot be loaded. This does not mean there are none.') + '</p>';
+      return;
+    }
+    if (!maintWindowsLoaded && !maintWindowsError) {
+      host.innerHTML = '<p class="pw-empty">Loading maintenance windows…</p>';
+      return;
+    }
+    var errHtml = '';
+    if (maintWindowsError) {
+      var msg = maintWindowsErrorStatus === 403
+        ? maintWinErrText({ status: 403, detail: maintWindowsError }, 'view')
+        : 'Maintenance windows could not be loaded: ' + maintWindowsError;
+      errHtml = '<p class="pw-empty">' + esc(msg) +
+        ' This does not mean there are none.' +
+        (maintWindows.length ? ' The list below is from the last successful load and may be stale.' : '') +
+        '</p>';
+      if (maintWindows.length === 0) { host.innerHTML = errHtml; return; }
+    }
+    if (maintWindows.length === 0) {
+      host.innerHTML = '<p class="pw-empty">No maintenance windows. Deployments are unrestricted until a window applies. ' +
+        (permsLoaded && !perms['patching:deploy']
+          ? 'Your role cannot create one; creating windows needs patch deploy access.'
+          : 'Create one to limit when deployments execute.') + '</p>';
+      return;
+    }
+    var groupName = {};
+    depGroups.forEach(function (g) { groupName[g.id] = g.name; });
+    host.innerHTML = errHtml +
+      '<div class="table-wrap"><table class="pw-table" aria-label="Maintenance windows">' +
+      '<thead><tr><th scope="col">Name</th><th scope="col">Schedule</th><th scope="col">Scope</th>' +
+      '<th scope="col">Gates</th><th scope="col">Status</th><th scope="col">Active</th>' +
+      '<th scope="col">Actions</th></tr></thead><tbody>' +
+      maintWindows.map(function (win) {
+        return '<tr><td><b>' + esc(win.name) + '</b>' +
+          (win.description ? '<span class="pw-rel-sub">' + esc(win.description) + '</span>' : '') + '</td>' +
+          '<td>' + maintWinSchedule(win) + '</td>' +
+          '<td>' + maintWinScope(win, groupName) + '</td>' +
+          '<td>' + esc(maintWinGates(win)) + '</td>' +
+          '<td>' + maintWinStatus(win) + '</td>' +
+          '<td>' + (win.is_active ? 'Yes' : 'No') + '</td>' +
+          '<td><button type="button" class="null-btn-ghost" data-maintwin-edit="' + esc(win.id) +
+          '" aria-label="Edit ' + esc(win.name) + '">Edit</button> ' +
+          '<button type="button" class="null-btn-ghost" data-maintwin-del="' + esc(win.id) +
+          '" aria-label="Delete ' + esc(win.name) + '">Delete</button></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    host.querySelectorAll('[data-maintwin-edit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var win = maintWindows.filter(function (x) {
+          return String(x.id) === b.getAttribute('data-maintwin-edit');
+        })[0];
+        if (win) openMaintWinForm(win);
+      });
+    });
+    host.querySelectorAll('[data-maintwin-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var win = maintWindows.filter(function (x) {
+          return String(x.id) === b.getAttribute('data-maintwin-del');
+        })[0];
+        if (win) confirmDeleteMaintWin(win, b);
+      });
+    });
+  }
+
+  function maintWinSyncScope() {
+    var scope = $('maintWinScope').value;
+    $('maintWinGroupWrap').hidden = scope !== 'group';
+    $('maintWinPlatformWrap').hidden = scope !== 'platform';
+  }
+
+  function openMaintWinForm(win) {
+    var form = $('maintWinForm');
+    if (!form) return;
+    maintWinEditingId = win ? String(win.id) : null;
+    $('maintWinName').value = win ? win.name : '';
+    $('maintWinDesc').value = win ? (win.description || '') : '';
+    var browserTz = '';
+    try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    $('maintWinTz').value = win ? (win.timezone || '') : (browserTz || 'UTC');
+    var days = win ? maintWinDays(win) : [];
+    form.querySelectorAll('[name="maintWinDay"]').forEach(function (box) {
+      box.checked = days.indexOf(Number(box.value)) >= 0;
+    });
+    $('maintWinStart').value = win ? String(win.start_time || '').slice(0, 5) : '';
+    $('maintWinEnd').value = win ? String(win.end_time || '').slice(0, 5) : '';
+    $('maintWinScope').value = win && win.scope_type ? win.scope_type : 'all';
+    var groupSel = $('maintWinGroup');
+    groupSel.innerHTML = '<option value="">Select an endpoint group</option>' +
+      depGroups.map(function (g) {
+        return '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>';
+      }).join('');
+    if (win && win.target_group_id) {
+      var known = depGroups.some(function (g) { return String(g.id) === String(win.target_group_id); });
+      if (!known) {
+        /* Keep the stored group selectable so an edit cannot silently
+           drop it just because the group list failed to load. */
+        groupSel.innerHTML += '<option value="' + esc(win.target_group_id) + '">(group not loaded)</option>';
+      }
+      groupSel.value = String(win.target_group_id);
+    } else {
+      groupSel.value = '';
+    }
+    $('maintWinPlatform').value = win && win.platform ? win.platform : 'windows';
+    $('maintWinGatesPatch').checked = win ? !!win.gates_patch_deployments : true;
+    $('maintWinGatesApp').checked = win ? !!win.gates_app_deployments : true;
+    $('maintWinActive').checked = win ? !!win.is_active : true;
+    maintWinSyncScope();
+    var err = $('maintWinErr');
+    err.style.display = 'none';
+    $('maintWinSave').textContent = win ? 'Save changes' : 'Create window';
+    form.hidden = false;
+    $('maintWinName').focus();
+  }
+
+  function confirmDeleteMaintWin(win, trigger) {
+    var modal = openModal('Delete maintenance window', '' +
+      '<p>Delete <b>' + esc(win.name) + '</b>?</p>' +
+      '<p class="dim">Deployments this window gates will no longer wait for it. If no other active window applies to an endpoint, execution there becomes unrestricted. This cannot be undone.</p>' +
+      '<p class="err" id="maintWinDelErr" role="alert" style="display:none"></p>' +
+      '<div class="formfoot"><button type="button" class="null-btn-ghost" id="maintWinDelCancel">Cancel</button>' +
+      '<button type="button" class="null-btn-primary" id="maintWinDelConfirm">Delete window</button></div>');
+    var cancelBtn = modal.querySelector('#maintWinDelCancel');
+    var confirmBtn = modal.querySelector('#maintWinDelConfirm');
+    var errEl = modal.querySelector('#maintWinDelErr');
+    function closeAndRestore() {
+      closeModal(modal);
+      if (trigger && document.contains(trigger)) trigger.focus();
+    }
+    cancelBtn.addEventListener('click', closeAndRestore);
+    modal.querySelector('.mClose').addEventListener('click', function () {
+      if (trigger && document.contains(trigger)) trigger.focus();
+    });
+    confirmBtn.addEventListener('click', function () {
+      cancelBtn.disabled = true;
+      confirmBtn.disabled = true;
+      errEl.style.display = 'none';
+      req('/api/v1/maintenance-windows/' + encodeURIComponent(win.id),
+        { method: 'DELETE' }).then(function () {
+        closeModal(modal);
+        toast('Maintenance window deleted.');
+        return refresh();
+      }).catch(function (err) {
+        cancelBtn.disabled = false;
+        confirmBtn.disabled = false;
+        errEl.textContent = maintWinErrText(err, 'delete');
+        errEl.style.display = 'block';
+        confirmBtn.focus();
+      });
+    });
+    /* Safe default focus: Cancel, not the destructive action. */
+    cancelBtn.focus();
+  }
+
+  function bindMaintenanceWindows() {
+    var btn = $('btnNewMaintWin');
+    if (btn) btn.addEventListener('click', function () {
+      if (mode !== 'api') { toast('Maintenance windows need a live backend session.'); return; }
+      openMaintWinForm(null);
+    });
+    var cancel = $('maintWinCancel');
+    if (cancel) cancel.addEventListener('click', function () { $('maintWinForm').hidden = true; });
+    var scopeSel = $('maintWinScope');
+    if (scopeSel) scopeSel.addEventListener('change', maintWinSyncScope);
+    var form = $('maintWinForm');
+    if (form) form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var err = $('maintWinErr');
+      function fail(msg, focusEl) {
+        err.textContent = msg;
+        err.style.display = 'block';
+        if (focusEl) focusEl.focus();
+      }
+      err.style.display = 'none';
+      if (mode !== 'api') {
+        fail('Maintenance windows are saved by the backend. In demo, signed-out, or backend-down mode nothing is saved. Sign in to connect.');
+        return;
+      }
+      var name = $('maintWinName').value.trim();
+      if (!name) { fail('Give the window a name first.', $('maintWinName')); return; }
+      var timezone = $('maintWinTz').value.trim();
+      if (!timezone) { fail('Give the window a timezone, for example America/Detroit.', $('maintWinTz')); return; }
+      var days = [];
+      form.querySelectorAll('[name="maintWinDay"]:checked').forEach(function (box) {
+        days.push(Number(box.value));
+      });
+      days.sort(function (a, b) { return a - b; });
+      if (days.length === 0) {
+        fail('Pick at least one day of the week.', form.querySelector('[name="maintWinDay"]'));
+        return;
+      }
+      var start = $('maintWinStart').value;
+      var end = $('maintWinEnd').value;
+      if (!start) { fail('Give the window a start time.', $('maintWinStart')); return; }
+      if (!end) { fail('Give the window an end time.', $('maintWinEnd')); return; }
+      var scope = $('maintWinScope').value;
+      var groupId = scope === 'group' ? ($('maintWinGroup').value || null) : null;
+      if (scope === 'group' && !groupId) {
+        fail(depGroups.length === 0
+          ? 'There are no endpoint groups to pick. Create one on the Endpoint Groups page, or choose a different scope.'
+          : 'Pick the endpoint group this window applies to.', $('maintWinGroup'));
+        return;
+      }
+      var gatesPatch = $('maintWinGatesPatch').checked;
+      var gatesApp = $('maintWinGatesApp').checked;
+      if (!gatesPatch && !gatesApp) {
+        fail('Tick at least one of patch deployments or app deployments. A window that gates neither does nothing.',
+          $('maintWinGatesPatch'));
+        return;
+      }
+      var body = {
+        name: name,
+        description: $('maintWinDesc').value.trim(),
+        timezone: timezone,
+        days_of_week: days,
+        start_time: start,
+        end_time: end,
+        scope_type: scope,
+        target_group_id: groupId,
+        platform: scope === 'platform' ? $('maintWinPlatform').value : null,
+        gates_patch_deployments: gatesPatch,
+        gates_app_deployments: gatesApp,
+        is_active: $('maintWinActive').checked
+      };
+      var saveBtn = $('maintWinSave');
+      var editing = !!maintWinEditingId;
+      saveBtn.disabled = true;
+      var call = editing
+        ? req('/api/v1/maintenance-windows/' + encodeURIComponent(maintWinEditingId),
+            { method: 'PATCH', body: body })
+        : req('/api/v1/maintenance-windows', { method: 'POST', body: body });
+      call.then(function () {
+        form.hidden = true;
+        return refresh();
+      }).then(function () {
+        saveBtn.disabled = false;
+        toast(editing ? 'Maintenance window saved.' : 'Maintenance window created.');
+      }).catch(function (e) {
+        saveBtn.disabled = false;
+        fail(maintWinErrText(e, 'save'));
+      });
+    });
+  }
+
   /* ------------------------------------------------------------- draft policies */
   var POLICY_KEY = 'null-itsm-endpoint-policies-v1';
   function loadDraftPolicies() {
@@ -1889,6 +2260,7 @@
       }).catch(function (err) {
         depPoliciesError = E.errMessage(err);
       }),
+      loadMaintenanceWindows(),
       E.listEndpointGroups().then(function (rows) { depGroups = rows || []; })
         .catch(function () { depGroups = []; }),
       E.deploymentAnnouncementState().then(function (st) {
@@ -1949,6 +2321,7 @@
   bindFilters();
   bindAppForms();
   bindDeploymentPolicies();
+  bindMaintenanceWindows();
   bindQuickActions();
   initViewFromHash();
   showModeBanner();
@@ -1993,6 +2366,7 @@
         appPackages: appPackages.length,
         appDeployments: appDeployments.length,
         deploymentPolicies: depPolicies.length,
+        maintenanceWindows: maintWindows.length,
         reliabilityLoaded: !!reliability,
         perms: Object.keys(perms)
       };
