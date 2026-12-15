@@ -685,6 +685,9 @@
   function topSearches() {
     return req(API + "/knowledge/top-searches");
   }
+  function knowledgeGaps() {
+    return req(API + "/knowledge/gaps?include_low_results=true");
+  }
   function articleFeedback(id, helpful, comment) {
     return req(API + "/knowledge/articles/" + encodeURIComponent(id) + "/feedback", {
       method: "POST", body: { helpful: !!helpful, comment: comment || "" },
@@ -3156,6 +3159,7 @@
   NS.publishArticle = publishArticle;
   NS.articleFeedback = articleFeedback;
   NS.topSearches = topSearches;
+  NS.knowledgeGaps = knowledgeGaps;
   NS.listCmdbItems = listCmdbItems;
   NS.createCmdbItem = createCmdbItem;
   NS.updateCmdbItem = updateCmdbItem;
