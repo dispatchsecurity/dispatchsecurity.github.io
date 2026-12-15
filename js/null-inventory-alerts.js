@@ -9,9 +9,15 @@
    and failed deployments in the browser from loaded rows only and
    could claim "no alerts" from partial data. The strip now reads
    GET /api/v1/inventory-alerts/current, a derived evaluation that
-   persists and notifies nothing. Persisted alerts only change when
-   someone runs Evaluate now (POST /api/v1/inventory-alerts/evaluate)
-   or acknowledges or resolves an alert.
+   persists and notifies nothing. Persisted alerts change when the
+   scheduled sweep runs (Celery beat, default every 15 minutes,
+   operator-configurable), when someone runs Evaluate now (POST
+   /api/v1/inventory-alerts/evaluate), or when an alert is
+   acknowledged or resolved. The strip shows the last scheduled
+   sweep outcome from scheduled_evaluation on /current: never_run
+   before the first sweep, and a failed attempt beside the last
+   successful summary, never as zero alerts. Manual Evaluate now
+   does not update that record.
 
    Honesty rules, mirroring the API contract (section 7.35):
    - No custom rules means built-in default rules evaluate, labelled
@@ -229,6 +235,45 @@
     return text;
   }
 
+  function sweepText(data) {
+    var sweep = data && data.scheduled_evaluation;
+    if (!sweep) {
+      return 'Scheduled evaluation status was not returned by the server, so whether the sweep has run is unknown.';
+    }
+    var cadence = 'Scheduled evaluation runs every ' + sweep.interval_minutes +
+      (sweep.interval_minutes === 1 ? ' minute' : ' minutes') + ' by default configuration.';
+    if (sweep.status === 'never_run') {
+      return cadence + ' It has not run yet for this organization, so persisted alerts may be stale. ' +
+        'That is unknown, not a zero-alert state. Run Evaluate now to persist the current set.';
+    }
+    if (sweep.status === 'failed') {
+      var failed = 'The last scheduled evaluation failed at ' +
+        E.fmtDateTime(sweep.last_attempt_at) + ' (your local time)' +
+        (sweep.last_error_type ? ' with ' + sweep.last_error_type : '') +
+        '. Persisted alerts may be stale; this failure does not mean there are no alerts.';
+      if (sweep.last_success_at) {
+        failed += ' Last successful scheduled evaluation: ' +
+          E.fmtDateTime(sweep.last_success_at) + ' (your local time), ' +
+          sweepSummaryText(sweep) + '.';
+      } else {
+        failed += ' No scheduled evaluation has succeeded yet, so firing counts are unknown, not zero.';
+      }
+      return cadence + ' ' + failed;
+    }
+    return cadence + ' Last scheduled evaluation: ' +
+      E.fmtDateTime(sweep.last_success_at || sweep.last_attempt_at) +
+      ' (your local time), ' + sweepSummaryText(sweep) + '.';
+  }
+  function sweepSummaryText(sweep) {
+    if (sweep.rules_source === 'none_active') {
+      return 'no active rules, so nothing opened or resolved and firing counts are unknown, not zero';
+    }
+    return sweep.opened + ' opened, ' + sweep.refired + ' re-fired, ' +
+      sweep.still_firing + ' still firing, ' + sweep.auto_resolved +
+      ' auto-resolved, now firing ' + sweep.firing +
+      ', acknowledged ' + sweep.acknowledged +
+      ', notifications attempted ' + sweep.notifications_attempted;
+  }
   function renderStrip() {
     var host = $('alertStrip');
     if (!host) return;
@@ -264,11 +309,12 @@
       return '<div class="alert" role="alert"><b>Inventory alert state is unknown.</b> ' +
         'Alert rules exist but none are active, so nothing is evaluating. This is not a zero-alert or healthy state. ' +
         'Activate a rule in Inventory Alerts below, or delete every custom rule to bring back the built-in defaults. ' +
-        esc(coverageText(data)) + '</div>';
+        esc(coverageText(data)) + ' ' + esc(sweepText(data)) + '</div>';
     }
     var candidates = Array.isArray(data.candidates) ? data.candidates : [];
     var html = '<p class="ia-strip-summary">' + esc(sourceText(data)) + ' ' + esc(coverageText(data)) +
-      ' Current candidates are derived on read and notify nobody until Evaluate now persists them.</p>';
+      ' Current candidates are derived on read and notify nobody by themselves; the scheduled sweep and Evaluate now persist them and notify. ' +
+      esc(sweepText(data)) + '</p>';
     if (candidates.length === 0) {
       if (data.unknown_endpoint_count > 0) {
         html += '<div class="alert">No firing inventory alert candidates were found, but data for ' +
@@ -291,7 +337,7 @@
       }).join('');
       if (candidates.length > shown.length) {
         html += '<div class="alert">Showing the first ' + shown.length + ' of ' + candidates.length +
-          ' current candidates. Run Evaluate now below to persist the full set as alerts.</div>';
+          ' current candidates. The scheduled sweep or Evaluate now below persists the full set as alerts.</div>';
       }
       if (data.unknown_endpoint_count > 0) {
         html += '<div class="alert">Data for ' + data.unknown_endpoint_count + ' endpoint' +
@@ -439,8 +485,8 @@
       var state = filter ? filter.value : '';
       host.innerHTML = errHtml + '<p class="ia-empty">' +
         (state
-          ? 'No persisted alerts in the ' + esc(state) + ' state. Alerts are persisted by Evaluate now; the strip above shows current candidates whether or not they have been persisted.'
-          : 'No persisted alerts yet. The strip above shows current candidates derived on read. Run Evaluate now to persist them as alerts, notify recipients, and auto-resolve cleared ones.') +
+          ? 'No persisted alerts in the ' + esc(state) + ' state. Alerts are persisted by the scheduled sweep and Evaluate now; the strip above shows current candidates whether or not they have been persisted.'
+          : 'No persisted alerts yet. The strip above shows current candidates derived on read and when the scheduled sweep last ran. Run Evaluate now to persist them as alerts right away, notify recipients, and auto-resolve cleared ones.') +
         '</p>';
       return;
     }

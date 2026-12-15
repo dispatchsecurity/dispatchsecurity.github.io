@@ -51,7 +51,12 @@
      an applicable active window must be open, no applicable active
      window means unrestricted, and outside its windows a deployment
      waits (manual execute refused, scheduled stays scheduled).
-     Reboot is not gated by them. Demo mode stores no windows and
+     Manual restart and shutdown jobs are gated only by windows
+     that opt in with gates_power_actions (default off, so older
+     windows never suddenly block power jobs); a blocked power
+     job is refused with the window and next opening named and
+     no job created. There is no reboot policy and no emergency
+     override. Demo mode stores no windows and
      never mutates server or demo data.
    - HONEST GAPS (no backend): reboot
      policy, vendor feed / patch repository,
@@ -1761,17 +1766,18 @@
     return esc(win.scope_type || 'Not recorded');
   }
   function maintWinGates(win) {
-    if (win.gates_patch_deployments && win.gates_app_deployments) {
-      return 'Patch and app deployments';
-    }
-    if (win.gates_patch_deployments) return 'Patch deployments';
-    if (win.gates_app_deployments) return 'App deployments';
-    return 'None recorded';
+    var parts = [];
+    if (win.gates_patch_deployments) parts.push('patch deployments');
+    if (win.gates_app_deployments) parts.push('app deployments');
+    if (win.gates_power_actions) parts.push('manual restart and shutdown jobs');
+    if (!parts.length) return 'None recorded';
+    var text = parts.join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
   function maintWinStatus(win) {
     if (!win.is_active) {
       return '<span class="st st-neutral">Inactive</span>' +
-        '<span class="pw-rel-sub">Does not gate deployments</span>';
+        '<span class="pw-rel-sub">Does not gate anything</span>';
     }
     if (typeof win.is_open_now !== 'boolean') {
       return '<span class="dim">Not recorded</span>';
@@ -1815,7 +1821,7 @@
       if (maintWindows.length === 0) { host.innerHTML = errHtml; return; }
     }
     if (maintWindows.length === 0) {
-      host.innerHTML = '<p class="pw-empty">No maintenance windows. Deployments are unrestricted until a window applies. ' +
+      host.innerHTML = '<p class="pw-empty">No maintenance windows. Deployments are unrestricted until a window applies, and manual restart and shutdown jobs are unrestricted unless a window opts in to gating them. ' +
         (permsLoaded && !perms['patching:deploy']
           ? 'Your role cannot create one; creating windows needs patch deploy access.'
           : 'Create one to limit when deployments execute.') + '</p>';
@@ -1900,6 +1906,9 @@
     $('maintWinPlatform').value = win && win.platform ? win.platform : 'windows';
     $('maintWinGatesPatch').checked = win ? !!win.gates_patch_deployments : true;
     $('maintWinGatesApp').checked = win ? !!win.gates_app_deployments : true;
+    /* Power gating is opt-in: a new window never gates restart or
+       shutdown jobs unless this is ticked. */
+    $('maintWinGatesPower').checked = win ? !!win.gates_power_actions : false;
     $('maintWinActive').checked = win ? !!win.is_active : true;
     maintWinSyncScope();
     var err = $('maintWinErr');
@@ -1912,7 +1921,7 @@
   function confirmDeleteMaintWin(win, trigger) {
     var modal = openModal('Delete maintenance window', '' +
       '<p>Delete <b>' + esc(win.name) + '</b>?</p>' +
-      '<p class="dim">Deployments this window gates will no longer wait for it. If no other active window applies to an endpoint, execution there becomes unrestricted. This cannot be undone.</p>' +
+      '<p class="dim">Deployments this window gates will no longer wait for it, and manual restart or shutdown jobs it gated become unrestricted unless another opted-in window applies. If no other active window applies to an endpoint, execution there becomes unrestricted. This cannot be undone.</p>' +
       '<p class="err" id="maintWinDelErr" role="alert" style="display:none"></p>' +
       '<div class="formfoot"><button type="button" class="null-btn-ghost" id="maintWinDelCancel">Cancel</button>' +
       '<button type="button" class="null-btn-primary" id="maintWinDelConfirm">Delete window</button></div>');
@@ -1999,8 +2008,9 @@
       }
       var gatesPatch = $('maintWinGatesPatch').checked;
       var gatesApp = $('maintWinGatesApp').checked;
-      if (!gatesPatch && !gatesApp) {
-        fail('Tick at least one of patch deployments or app deployments. A window that gates neither does nothing.',
+      var gatesPower = $('maintWinGatesPower').checked;
+      if (!gatesPatch && !gatesApp && !gatesPower) {
+        fail('Tick at least one of patch deployments, app deployments, or manual restart and shutdown jobs. A window that gates nothing does nothing.',
           $('maintWinGatesPatch'));
         return;
       }
@@ -2016,6 +2026,7 @@
         platform: scope === 'platform' ? $('maintWinPlatform').value : null,
         gates_patch_deployments: gatesPatch,
         gates_app_deployments: gatesApp,
+        gates_power_actions: gatesPower,
         is_active: $('maintWinActive').checked
       };
       var saveBtn = $('maintWinSave');
