@@ -138,6 +138,26 @@ main{max-width:1440px;margin:0 auto;padding:16px 12px 28px}
 .stat .note{font-size:11px;font-weight:600}
 .up{color:var(--green)} .down{color:var(--red)}
 
+/* ---------- data quality panel ---------- */
+.dq{border:1px solid var(--border);background:var(--surface);padding:16px;margin-bottom:16px}
+.dq h2{font-family:var(--font-display);font-size:16px;font-weight:700;margin:0}
+.dq .dq-copy{font-size:13px;line-height:1.6;color:var(--dim);margin:8px 0 0;max-width:72rem}
+.dq .dq-state{font-size:13.5px;line-height:1.6;margin:12px 0 0}
+.dq .dq-error{color:var(--red);font-weight:600}
+.dq-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+@media(min-width:900px){.dq-summary{grid-template-columns:repeat(4,1fr)}}
+.dq-summary .stat{padding:10px 14px}
+.dq-cols{display:grid;gap:16px;margin-top:16px}
+@media(min-width:1024px){.dq-cols{grid-template-columns:280px 1fr}}
+.dq h3{font-size:13px;font-weight:700;margin:0 0 8px}
+.dq-issues{list-style:none;margin:0;padding:0;font-size:13px}
+.dq-issues li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--border)}
+.dq-issues .dq-count{font-family:var(--font-mono);font-weight:700}
+.dq-tablewrap{overflow-x:auto;border:1px solid var(--border)}
+.dq table.itsm tbody tr{cursor:default}
+.dq .dq-showing{font-size:12.5px;color:var(--dim);margin:10px 0 0}
+.dq .dq-retry{margin-top:10px}
+
 /* ---------- tabs ---------- */
 .tabs{display:flex;flex-wrap:wrap;gap:4px 20px;border-bottom:1px solid var(--border);margin-bottom:14px}
 .tab{border-bottom:2px solid transparent;padding:9px 2px;font-size:13px;color:var(--dim);min-height:2rem}
@@ -393,6 +413,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div class="stat"><p class="eyebrow" style="margin:0">Endpoints</p><p class="v" id="statEndpoints">0</p><span class="note" id="statEndpointsNote" style="color:var(--dim)">laptops 0 · desktops 0</span></div>
         <div class="stat"><p class="eyebrow" style="margin:0">Applications</p><p class="v" id="statApps">0</p><span class="note" style="color:var(--dim)">software &amp; services</span></div>
         <div class="stat"><p class="eyebrow" style="margin:0">Relationships</p><p class="v" id="statRels">0</p><span class="note" style="color:var(--dim)">depends-on · connects-to · authenticates</span></div>
+      </section>
+
+      <!-- ============ DATA QUALITY ============ -->
+      <section class="dq" id="cmdb-data-quality" aria-label="CMDB data quality">
+        <h2>Data quality</h2>
+        <p class="dq-copy">Scores are computed from recorded CI fields in the live backend. Seven checks: a specific CI type is recorded, an owner is assigned, an environment is recorded, a source asset or endpoint is linked, at least one relationship is mapped, the name is unique, and the record was updated within the stale window. This score checks recorded-field completeness only. It does not verify discovery, reconciliation, or real-world accuracy.</p>
+        <div id="dqBody" role="status" aria-live="polite">
+          <p class="dq-state">Loading data quality from the live backend.</p>
+        </div>
       </section>
 
       <!-- ============ TABS ============ -->
@@ -901,6 +930,131 @@ document.getElementById('ciForm').addEventListener('submit', function(e){
   flashNote('Added '+ci.name+' to the demo register in this browser. Sign in to save CIs to the live CMDB.');
 });
 
+/* ---- data quality panel ----
+   Separate failure state from the register: a data-quality error
+   never blocks or clears the CI list, and the register loading
+   never waits on this panel. Scores come from the backend over
+   recorded fields only; demo data is never scored here. */
+var DQ_ISSUES = [
+  ["specific_type", "No specific CI type"],
+  ["owner_assigned", "No owner assigned"],
+  ["environment_recorded", "No environment recorded"],
+  ["source_linked", "No source asset or endpoint linked"],
+  ["relationship_mapped", "No relationship mapped"],
+  ["unique_name", "Name is not unique"],
+  ["recently_updated", "Not updated within the stale window"]
+];
+var dqSeq = 0, dqLoaded = false;
+function dqNum(v, fallback){
+  var n = Number(v);
+  return isFinite(n) ? n : fallback;
+}
+function dqScoreText(v){
+  if(v === null || v === undefined) return "Unavailable";
+  var n = Number(v);
+  if(!isFinite(n)) return "Unavailable";
+  return (Math.round(n * 10) / 10).toString().replace(/\.0$/, "") + "%";
+}
+function dqIssueLabel(key){
+  for(var i = 0; i < DQ_ISSUES.length; i++){
+    if(DQ_ISSUES[i][0] === key) return DQ_ISSUES[i][1];
+  }
+  return String(key == null ? "Unknown issue" : key).replace(/_/g, " ");
+}
+function dqUpdatedText(iso){
+  if(!iso) return "Not recorded";
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString(undefined, {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"});
+}
+function renderDataQualityUnavailable(st){
+  var body = document.getElementById('dqBody');
+  if(!body) return;
+  var msg = st === 'down'
+    ? 'Data quality needs the live backend, which is currently unreachable. The demo register in this browser is not scored, and no sample score is shown.'
+    : st === 'signedout'
+    ? 'Data quality needs the live backend. Sign in to see scores for your organization. The demo register in this browser is not scored, and no sample score is shown.'
+    : 'Data quality needs the live backend. The demo register in this browser is not scored, and no sample score is shown.';
+  body.innerHTML = '<p class="dq-state">' + esc(msg) + '</p>';
+}
+function renderDataQuality(data){
+  var body = document.getElementById('dqBody');
+  if(!body) return;
+  data = data || {};
+  var total = dqNum(data.total_items, 0);
+  var items = Array.isArray(data.items) ? data.items : [];
+  var itemsTotal = dqNum(data.items_total, total);
+  var counts = data.issue_counts || {};
+  var html = '';
+  if(total === 0){
+    html += '<p class="dq-state">No configuration items yet, so there is no average score to show. The average is unavailable, not zero.</p>';
+  }
+  html += '<div class="dq-summary">'
+    + '<div class="stat"><p class="eyebrow" style="margin:0">Average score</p><p class="v" id="dqAverage">' + esc(dqScoreText(data.average_score)) + '</p><span class="note" style="color:var(--dim)">across all CIs</span></div>'
+    + '<div class="stat"><p class="eyebrow" style="margin:0">Total CIs</p><p class="v" id="dqTotal">' + esc(total) + '</p><span class="note" style="color:var(--dim)">scored from recorded fields</span></div>'
+    + '<div class="stat"><p class="eyebrow" style="margin:0">Complete</p><p class="v" id="dqComplete">' + esc(dqNum(data.complete_count, 0)) + '</p><span class="note" style="color:var(--dim)">all seven checks pass</span></div>'
+    + '<div class="stat"><p class="eyebrow" style="margin:0">Needs attention</p><p class="v" id="dqNeedsAttention">' + esc(dqNum(data.needs_attention_count, 0)) + '</p><span class="note" style="color:var(--dim)">at least one check fails</span></div>'
+    + '</div>';
+  html += '<p class="dq-showing">Stale window: ' + esc(dqNum(data.stale_after_days, 90)) + ' days. Summary and issue counts cover all ' + esc(total) + ' configuration items.</p>';
+  html += '<div class="dq-cols"><div><h3>Issues by check</h3><ul class="dq-issues">'
+    + DQ_ISSUES.map(function(pair){
+        return '<li data-issue="' + esc(pair[0]) + '"><span>' + esc(pair[1]) + '</span><span class="dq-count">' + esc(dqNum(counts[pair[0]], 0)) + '</span></li>';
+      }).join('')
+    + '</ul></div><div><h3>Lowest scoring CIs</h3>';
+  if(items.length){
+    html += '<div class="dq-tablewrap"><table class="itsm" aria-label="Lowest scoring configuration items"><thead><tr>'
+      + '<th scope="col">CI</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Score</th>'
+      + '<th scope="col">Checks passed</th><th scope="col">Issues</th><th scope="col">Relationships</th><th scope="col">Updated</th>'
+      + '</tr></thead><tbody>'
+      + items.map(function(it){
+          it = it || {};
+          var issues = Array.isArray(it.issues) ? it.issues : [];
+          return '<tr class="dq-row">'
+            + '<td data-l="CI"><span class="ci-name">' + esc(it.name) + '</span></td>'
+            + '<td data-l="Type">' + esc(it.ci_type) + '</td>'
+            + '<td data-l="Status">' + esc(it.status) + '</td>'
+            + '<td data-l="Score">' + esc(dqScoreText(it.score)) + '</td>'
+            + '<td data-l="Checks passed">' + esc(dqNum(it.passed_checks, 0)) + ' of ' + esc(dqNum(it.total_checks, 7)) + '</td>'
+            + '<td data-l="Issues">' + esc(issues.length ? issues.map(dqIssueLabel).join('; ') : 'None') + '</td>'
+            + '<td data-l="Relationships">' + esc(dqNum(it.relationship_count, 0)) + '</td>'
+            + '<td data-l="Updated">' + esc(dqUpdatedText(it.updated_at)) + '</td></tr>';
+        }).join('')
+      + '</tbody></table></div>';
+  } else {
+    html += '<p class="dq-state">' + (total === 0
+      ? 'No configuration items to list yet.'
+      : 'No configuration items were returned for this list.') + '</p>';
+  }
+  html += '<p class="dq-showing">Showing ' + esc(items.length) + ' of ' + esc(itemsTotal)
+    + ' configuration items, worst scores first.</p></div></div>';
+  body.innerHTML = html;
+}
+function loadDataQuality(){
+  if(!apiMode) return Promise.resolve();
+  var seq = ++dqSeq;
+  var body = document.getElementById('dqBody');
+  if(body && !dqLoaded) body.innerHTML = '<p class="dq-state">Loading data quality from the live backend.</p>';
+  if(body) body.setAttribute('aria-busy', 'true');
+  return window.NULLTickets.cmdbDataQuality({stale_after_days: 90, limit: 10}).then(function(data){
+    if(seq !== dqSeq) return;
+    dqLoaded = true;
+    if(body) body.removeAttribute('aria-busy');
+    renderDataQuality(data);
+  }).catch(function(err){
+    if(seq !== dqSeq) return;
+    if(body) body.removeAttribute('aria-busy');
+    if(body){
+      body.innerHTML = '<p class="dq-state dq-error" role="alert">Could not load data quality: '
+        + esc(window.NULLTickets.errMessage(err)) + '</p>'
+        + '<p class="dq-state">The configuration item register below is unaffected.</p>'
+        + '<button type="button" class="btn-ghost dq-retry" id="dqRetry">Retry data quality</button>';
+    }
+  });
+}
+document.getElementById('dqBody').addEventListener('click', function(e){
+  if(e.target && e.target.id === 'dqRetry') loadDataQuality();
+});
+
 /* ---- live CMDB ---- */
 var CI_TYPE_LABELS = {server:"Server", workstation:"Workstation", network_device:"Network Device",
   application:"Application", service:"Service", database:"Database", other:"Other"};
@@ -922,6 +1076,10 @@ function mapCi(a){
 var cmdbSeq = 0;
 function loadApiCis(){
   var seq = ++cmdbSeq;
+  /* Refresh quality alongside every register reload (initial load,
+     create, delete, relationship change). It has its own sequence
+     guard and failure state, so it cannot break the register. */
+  loadDataQuality();
   markStale('ciBody', true);
   return window.NULLTickets.listCmdbItems().then(function(rows){
     if(seq !== cmdbSeq) return;
@@ -1028,6 +1186,7 @@ var apiBootTries = 0;
     } else {
       if(st === 'down') window.NULLTickets.showApiBanner('down');
       if(st === 'signedout') window.NULLTickets.showApiBanner('signedout');
+      renderDataQualityUnavailable(st);
       renderTable();
     }
   });

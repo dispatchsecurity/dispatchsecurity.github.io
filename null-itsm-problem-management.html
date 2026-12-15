@@ -279,6 +279,19 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   .view-all{font-size:12px;font-weight:700;color:var(--purple-deep);background:none;border:0;cursor:pointer;font:inherit;padding:6px 4px}
   
   .demo-note{padding:12px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);margin:0}
+  /* ---------- Recurring incident candidates ---------- */
+  .rc-state{padding:18px;font-size:13px;line-height:1.55;color:var(--muted)}
+  .rc-state p{margin:0 0 10px}
+  .rc-state .rc-error{color:var(--red);font-weight:600}
+  .rc-list{display:grid;gap:12px;padding:16px 18px}
+  .rc-card{border:1px solid var(--line);border-radius:6px;padding:14px 16px;background:var(--card-2)}
+  .rc-signals{margin:0;font-size:14px;font-weight:700;color:var(--ink)}
+  .rc-meta{margin:6px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+  .rc-tickets{margin:10px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink-2)}
+  .rc-tickets a{color:var(--purple-deep);font-weight:700;text-decoration:none}
+  .rc-tickets a:hover{text-decoration:underline}
+  .rc-actions{margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .rc-actions .rc-note{font-size:12.5px;color:var(--muted)}
 </style>
 
 <style>[data-platform-only]{display:none!important}</style>
@@ -520,6 +533,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           </div>
         </section>
       </div>
+
+      <!-- Recurring incident candidates: computed by the live backend,
+           warning only. Demo mode shows an honest unavailable state. -->
+      <section class="panel table-panel" id="recurring-candidates" aria-labelledby="rcHead">
+        <div class="panel-head">
+          <div><h3 id="rcHead">Recurring incident candidates</h3><p>Computed from incident tickets visible to you in the last 30 days. Groups of at least 3 incidents sharing service, category, and subcategory signals are shown as a warning only. Nothing is created automatically.</p></div>
+          <span class="badge" id="rcBadge" hidden></span>
+        </div>
+        <div id="rcBody" aria-live="polite">
+          <div class="rc-state"><p>Recurring candidates need the live backend. Demo problem records are not analyzed, and no sample candidates are shown. Connect a backend and sign in to compute candidates from real incident tickets.</p></div>
+        </div>
+      </section>
 
       <!-- Problems table -->
       <section class="panel table-panel" id="problems">
@@ -823,14 +848,203 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     bindRowClicks();
     applyFilter();
   }
-  function openProblemDialog(){
+  /* ---------- Recurring incident candidates ----------
+     Computed by the live backend from incident tickets visible to the
+     signed-in user. Warning only: reviewing a candidate only prefills
+     the New Problem dialog, and nothing is created until that form is
+     submitted. Candidate loading is separate from the problems and
+     known errors load, so a candidate failure never blocks them. */
+  var RC_WINDOW_DAYS = 30, RC_MIN_COUNT = 3;
+  var rcState = "demo"; /* demo | down | signedout | loading | ready | error */
+  var rcCandidates = [];
+  var rcError = "";
+  var rcSeq = 0;
+  function rcNum(v){ var n = Number(v); return isFinite(n) ? n : 0; }
+  function rcPlural(n, one, many){ return n + " " + (n === 1 ? one : many); }
+  function rcLabel(v){
+    return String(v == null ? "" : v).replace(/_/g, " ").replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+  }
+  function rcDate(iso){
+    if(!iso) return "not recorded";
+    var d = new Date(iso);
+    if(isNaN(d.getTime())) return "not recorded";
+    return d.toLocaleString(undefined, { month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit" });
+  }
+  function rcSignals(c){
+    var out = [];
+    if(c.affected_service) out.push({ label:"Service", value:String(c.affected_service) });
+    if(c.category) out.push({ label:"Category", value:String(c.category) });
+    if(c.subcategory) out.push({ label:"Subcategory", value:String(c.subcategory) });
+    return out;
+  }
+  function rcLinkedProblemCount(c){
+    return Array.isArray(c.linked_problem_ids) ? c.linked_problem_ids.length : 0;
+  }
+  function candidatePrefill(c){
+    var signals = rcSignals(c);
+    var title = signals.length
+      ? "Recurring incidents: " + signals.map(function(s){ return s.value; }).join(" / ")
+      : "Recurring incident pattern";
+    var numbers = (Array.isArray(c.tickets) ? c.tickets : [])
+      .map(function(t){ return t && t.number ? String(t.number) : ""; })
+      .filter(Boolean);
+    var lines = [
+      "Recurring incident candidate computed from incident tickets visible to you in the last " + RC_WINDOW_DAYS + " days.",
+      signals.length
+        ? "Signals: " + signals.map(function(s){ return s.label + ": " + s.value; }).join("; ") + "."
+        : "Signals: none recorded.",
+      "Counts: " + rcPlural(rcNum(c.incident_count), "incident", "incidents") +
+        " (" + rcNum(c.open_count) + " open, " + rcNum(c.resolved_count) + " resolved, " +
+        rcNum(c.high_priority_count) + " high priority) from " +
+        rcPlural(rcNum(c.distinct_requester_count), "requester", "requesters") + ".",
+      "First seen: " + rcDate(c.first_seen_at) + ". Last seen: " + rcDate(c.last_seen_at) + ".",
+      "Linked problem tickets: " + rcNum(c.linked_problem_ticket_count) +
+        ". Linked problems: " + rcLinkedProblemCount(c) + "."
+    ];
+    if(numbers.length){
+      lines.push("Incidents in this group: " + numbers.join(", ") + "." +
+        (c.tickets_truncated ? " More incidents in this group are not listed here." : ""));
+    }
+    lines.push("Review the incidents and confirm the pattern before creating a problem. Nothing was created automatically.");
+    return { title:title, description:lines.join("\n") };
+  }
+  function renderRecurringCandidates(){
+    var body = document.getElementById("rcBody");
+    var badge = document.getElementById("rcBadge");
+    if(!body) return;
+    if(badge){
+      if(rcState === "ready"){
+        badge.hidden = false;
+        badge.textContent = rcPlural(rcCandidates.length, "candidate", "candidates");
+      } else if(rcState === "loading"){
+        badge.hidden = false;
+        badge.textContent = "Loading";
+      } else {
+        badge.hidden = true;
+        badge.textContent = "";
+      }
+    }
+    if(rcState === "demo"){
+      body.innerHTML = '<div class="rc-state"><p>Recurring candidates need the live backend. Demo problem records are not analyzed, and no sample candidates are shown. Connect a backend and sign in to compute candidates from real incident tickets.</p></div>';
+      return;
+    }
+    if(rcState === "down"){
+      body.innerHTML = '<div class="rc-state"><p>Recurring candidates could not be computed because the backend is unreachable. No candidate count is available until the backend responds.</p></div>';
+      return;
+    }
+    if(rcState === "signedout"){
+      body.innerHTML = '<div class="rc-state"><p>Recurring candidates are computed from incident tickets visible to your signed-in account. Sign in to the live backend to load them. No candidate count is available while signed out.</p></div>';
+      return;
+    }
+    if(rcState === "loading"){
+      body.innerHTML = '<div class="rc-state"><p>Loading recurring incident candidates from the live backend...</p></div>';
+      return;
+    }
+    if(rcState === "error"){
+      body.innerHTML = '<div class="rc-state"><p class="rc-error">Could not load recurring incident candidates: ' +
+        escHtml(rcError || "Request failed.") + '</p>' +
+        '<p>The problems and known errors below are unaffected.</p>' +
+        '<button type="button" class="btn-cancel" id="rcRetry">Retry</button></div>';
+      return;
+    }
+    if(!rcCandidates.length){
+      body.innerHTML = '<div class="rc-state"><p>No recurring incident groups met the threshold in the incident tickets visible to you in the last ' +
+        RC_WINDOW_DAYS + ' days. A group needs at least ' + RC_MIN_COUNT +
+        ' incidents sharing service, category, and subcategory signals.</p></div>';
+      return;
+    }
+    body.innerHTML = '<div class="rc-list">' + rcCandidates.map(function(c, i){
+      var signals = rcSignals(c);
+      var tickets = Array.isArray(c.tickets) ? c.tickets : [];
+      var ticketItems = tickets.map(function(t){
+        t = t || {};
+        var number = t.number ? String(t.number) : "";
+        var href = 'null-itsm-ticket-detail.html?id=' + encodeURIComponent(number || t.id || "");
+        return '<li><a href="' + escHtml(href) + '">' + escHtml(number || "Ticket") + '</a> ' +
+          escHtml(t.title || "Untitled incident") +
+          ' <span class="tag prog">' + escHtml(rcLabel(t.status) || "Status not recorded") + '</span>' +
+          ' <span class="tag med">' + escHtml(rcLabel(t.priority) || "Priority not recorded") + '</span>' +
+          ' <span>Created ' + escHtml(rcDate(t.created_at)) + '</span></li>';
+      }).join("");
+      var action;
+      if(permsKnown && canCreateProblem){
+        action = '<button type="button" class="btn-primary rc-review" data-rc-index="' + i + '">Review as new problem</button>' +
+          '<span class="rc-note">Opens the New Problem form prefilled. Nothing is created until you submit it.</span>';
+      } else if(permsKnown){
+        action = '<span class="rc-note">Your role cannot create problems, so this candidate cannot be turned into a problem record from here. Creating needs problem create access.</span>';
+      } else {
+        action = '<span class="rc-note">Checking whether your role can create problems...</span>';
+      }
+      return '<article class="rc-card">' +
+        '<p class="rc-signals">' + escHtml(signals.length
+          ? signals.map(function(s){ return s.label + ": " + s.value; }).join(" · ")
+          : "No service, category, or subcategory signal recorded") + '</p>' +
+        '<p class="rc-meta">' +
+          escHtml(rcPlural(rcNum(c.incident_count), "incident", "incidents")) +
+          ' · ' + escHtml(rcNum(c.open_count) + " open") +
+          ' · ' + escHtml(rcNum(c.resolved_count) + " resolved") +
+          ' · ' + escHtml(rcNum(c.high_priority_count) + " high priority") +
+          ' · ' + escHtml(rcPlural(rcNum(c.distinct_requester_count), "requester", "requesters")) +
+        '</p>' +
+        '<p class="rc-meta">First seen ' + escHtml(rcDate(c.first_seen_at)) +
+          ' · Last seen ' + escHtml(rcDate(c.last_seen_at)) + '</p>' +
+        '<p class="rc-meta">Linked problem tickets: ' + escHtml(rcNum(c.linked_problem_ticket_count)) +
+          ' · Linked problems: ' + escHtml(rcLinkedProblemCount(c)) + '</p>' +
+        (ticketItems ? '<ul class="rc-tickets">' + ticketItems + '</ul>' : '') +
+        (c.tickets_truncated
+          ? '<p class="rc-meta">Showing the first ' + escHtml(tickets.length) + ' of ' +
+            escHtml(rcNum(c.incident_count)) + ' incidents in this group.</p>'
+          : '') +
+        '<div class="rc-actions">' + action + '</div>' +
+      '</article>';
+    }).join("") + '</div>';
+  }
+  function loadRecurringCandidates(){
+    if(!apiMode || !window.NULLTickets) return Promise.resolve();
+    var seq = ++rcSeq;
+    rcState = "loading";
+    rcError = "";
+    renderRecurringCandidates();
+    return window.NULLTickets.listRecurringCandidates({ window_days:RC_WINDOW_DAYS, min_count:RC_MIN_COUNT })
+      .then(function(rows){
+        if(seq !== rcSeq) return;
+        if(Array.isArray(rows)) rcCandidates = rows;
+        else if(rows && Array.isArray(rows.candidates)) rcCandidates = rows.candidates;
+        else if(rows && Array.isArray(rows.items)) rcCandidates = rows.items;
+        else rcCandidates = [];
+        rcState = "ready";
+        renderRecurringCandidates();
+      })
+      .catch(function(err){
+        if(seq !== rcSeq) return;
+        rcCandidates = [];
+        rcState = "error";
+        rcError = window.NULLTickets.errMessage(err);
+        renderRecurringCandidates();
+      });
+  }
+  (function bindRecurringCandidates(){
+    var body = document.getElementById("rcBody");
+    if(!body) return;
+    body.addEventListener("click", function(e){
+      if(e.target && e.target.id === "rcRetry"){ loadRecurringCandidates(); return; }
+      var btn = e.target && e.target.closest ? e.target.closest(".rc-review") : null;
+      if(!btn) return;
+      var c = rcCandidates[Number(btn.getAttribute("data-rc-index"))];
+      if(c) openProblemDialog(candidatePrefill(c));
+    });
+    renderRecurringCandidates();
+  })();
+  function openProblemDialog(prefill){
+    var prefillTitle = prefill && typeof prefill.title === "string" ? prefill.title : "";
+    var prefillDesc = prefill && typeof prefill.description === "string" ? prefill.description : "";
     modalRoot.innerHTML =
       '<div class="modal-back" id="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-label="New Problem">' +
         '<div class="modal-head"><h2>New Problem</h2><button type="button" id="modal-close" aria-label="Close dialog" style="font-size:22px;line-height:1;padding:4px 8px">×</button></div>' +
         '<form class="modal-body" id="problem-form">' +
-          '<label class="f-label"><span class="eyebrow">Title</span><input class="field" id="f-title" placeholder="e.g. VPN drops every hour" /></label>' +
+          '<label class="f-label"><span class="eyebrow">Title</span><input class="field" id="f-title" placeholder="e.g. VPN drops every hour" value="' + escHtml(prefillTitle) + '" /></label>' +
           '<p class="form-err" role="alert" id="f-error" hidden>Give the problem a title first.</p>' +
-          '<label class="f-label"><span class="eyebrow">Description</span><textarea class="field" id="f-desc" placeholder="What is happening, and who is affected?"></textarea></label>' +
+          '<label class="f-label"><span class="eyebrow">Description</span><textarea class="field" id="f-desc" placeholder="What is happening, and who is affected?">' + escHtml(prefillDesc) + '</textarea></label>' +
           '<label class="f-label"><span class="eyebrow">Priority</span><select class="field" id="f-pri"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></label>' +
           '<label class="f-label"><span class="eyebrow">Root cause</span><textarea class="field" id="f-cause" placeholder="Leave blank until the cause is known"></textarea></label>' +
           '<label class="f-label"><span class="eyebrow">Workaround</span><textarea class="field" id="f-work" placeholder="Temporary fix, if there is one"></textarea></label>' +
@@ -859,6 +1073,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           closeModal();
           show(res.created.number + " created: Open." +
             (res.refreshed ? "" : " The list could not be refreshed and may be out of date."));
+          loadRecurringCandidates();
         }).catch(function(err){ show("Could not create the problem: " + T.errMessage(err)); }));
         return;
       }
@@ -876,7 +1091,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       show(num + " created: Investigating. Saved in this browser only.");
     });
   }
-  document.getElementById("new-problem").addEventListener("click", openProblemDialog);
+  document.getElementById("new-problem").addEventListener("click", function(){ openProblemDialog(); });
   function openKeDialog(keKey){
     var existing = null;
     if(keKey){
@@ -1019,6 +1234,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     window.NULLTickets.initBell();
     apiMode = true;
     applyPermGating();
+    /* Candidates load on their own track: a failure here shows in the
+       candidate panel only and never blocks problems or known errors. */
+    loadRecurringCandidates();
     /* The backend can return statuses the demo filter has no option for,
        and two demo-only statuses it never returns. */
     var sf = document.getElementById('statusFilter');
@@ -1040,6 +1258,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       canCreateProblem = window.NULLTickets.hasPerm("problems:create");
       canManageProblems = window.NULLTickets.hasPerm("problems:manage");
       applyPermGating();
+      renderRecurringCandidates();
       if(!canCreateProblem || !canManageProblems){
         var pn = document.getElementById("probPermNote");
         if(pn){
@@ -1073,8 +1292,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(window.NULLTickets){
       window.NULLTickets.whenReady(function(st){
         if(st === 'api') apiEnter();
-        else if(st === 'down') window.NULLTickets.showApiBanner('down');
-        else if(st === 'signedout') window.NULLTickets.showApiBanner('signedout');
+        else if(st === 'down'){ rcState = 'down'; renderRecurringCandidates(); window.NULLTickets.showApiBanner('down'); }
+        else if(st === 'signedout'){ rcState = 'signedout'; renderRecurringCandidates(); window.NULLTickets.showApiBanner('signedout'); }
       });
       return;
     }

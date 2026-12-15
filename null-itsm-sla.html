@@ -215,12 +215,12 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   <section class="panel" id="panel-atrisk" hidden role="tabpanel" aria-labelledby="null-tab-atrisk">
     <header>
       <div>
-        <p class="eyebrow">Computed from due times</p>
+        <p class="eyebrow">Backend computed warnings</p>
         <h2>At risk &amp; overdue</h2>
       </div>
     </header>
     <div class="body">
-      <p class="panel-note" id="atriskNote">Open tickets visible to you whose first-response or resolution due time has passed, or falls within the next 4 hours. Computed from due and outcome timestamps each time this page loads. There is no pause: the clock runs while a ticket is pending.</p>
+      <p class="panel-note" id="atriskNote">Backend computed from visible open tickets whose first-response or resolution due time has passed, or falls within the next 4 hours. There is no pause while a ticket is pending. Summary counts cover all visible legs.</p>
       <div id="atriskBody"></div>
     </div>
   </section>
@@ -434,7 +434,14 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   function markStale(id, state) {
     if (window.NULLTickets && window.NULLTickets.markStale) window.NULLTickets.markStale(id, state);
   }
-  var data = { breaches: [], policies: [], hours: [], rules: [], tickets: [], truncated: false, cap: 10000 };
+  var data = { breaches: [], policies: [], hours: [], rules: [], tickets: [] };
+  /* SLA warnings load separately from the rest of the page: a
+     warnings failure makes the overdue and at-risk figures
+     unavailable, never zero, while breaches, policies, calendars,
+     and rules still load. */
+  var warningsState = { loaded: false, loading: false, error: "", total: 0,
+    overdueCount: 0, atRiskCount: 0, items: [], withinMinutes: 240 };
+  var warningsSeq = 0;
   var matrixState = { loaded: false, error: "", orgId: "", matrix: null, overrides: {}, defaults: {} };
   var IMPACTS = ["high", "medium", "low"];
   var URGENCIES = ["high", "medium", "low"];
@@ -443,8 +450,6 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   var PRIORITIES = ["critical", "high", "medium", "low"];
   var DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"],
               ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
-  var OPEN_STATUSES = { open: 1, in_progress: 1, pending: 1, on_hold: 1 };
-  var AT_RISK_MS = 4 * 60 * 60 * 1000;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -556,32 +561,46 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     return '<button type="button" class="btn btn-small' + (danger ? " btn-danger" : "") + '" ' + attrs + ">" + esc(label) + "</button>";
   }
 
-  /* ---------- computed at-risk / overdue legs ---------- */
-  function computeLegs(now) {
-    var legs = [];
-    data.tickets.forEach(function (t) {
-      if (!OPEN_STATUSES[t.status]) return;
-      if (!t.first_response_at && t.first_response_due_at) {
-        legs.push({ ticket: t, leg: "First response", due: t.first_response_due_at });
-      }
-      if (!t.resolved_at && t.resolution_due_at) {
-        legs.push({ ticket: t, leg: "Resolution", due: t.resolution_due_at });
-      }
-    });
-    legs.forEach(function (l) { l.dueMs = new Date(l.due).getTime(); });
-    legs = legs.filter(function (l) { return isFinite(l.dueMs) && l.dueMs <= now + AT_RISK_MS; });
-    legs.sort(function (a, b) { return a.dueMs - b.dueMs; });
-    return legs;
+  /* ---------- backend SLA warnings (overdue / at-risk legs) ---------- */
+  function warningsWindowText() {
+    var mins = warningsState.withinMinutes;
+    if (mins % 60 === 0) {
+      var hrs = mins / 60;
+      return hrs + (hrs === 1 ? " hour" : " hours");
+    }
+    return mins + (mins === 1 ? " minute" : " minutes");
+  }
+  function warningsNoteText() {
+    var note = "Backend computed from visible open tickets whose first-response or resolution due time has passed, " +
+      "or falls within the next " + warningsWindowText() + ". There is no pause while a ticket is pending. " +
+      "Summary counts cover all visible legs.";
+    if (warningsState.loaded && warningsState.items.length < warningsState.total) {
+      note += " Showing " + warningsState.items.length.toLocaleString() + " of " +
+        warningsState.total.toLocaleString() + " warning legs.";
+    }
+    return note;
+  }
+  function warningLegText(leg) {
+    if (leg === "first_response") return "First response";
+    if (leg === "resolution") return "Resolution";
+    return cap(String(leg || "Unknown leg").replace(/_/g, " "));
+  }
+  function warningTimeText(item) {
+    var mins = Number(item.minutes_remaining);
+    if (!isFinite(mins)) return relDue(item.due_at, Date.now());
+    var abs = Math.round(Math.abs(mins));
+    var duration;
+    if (abs < 60) duration = abs + " min";
+    else if (abs < 60 * 48) duration = (Math.round(abs / 6) / 10) + " hrs";
+    else duration = Math.round(abs / 1440) + " days";
+    if (item.state === "overdue") return abs < 1 ? "Overdue now" : "Overdue by " + duration;
+    return abs < 1 ? "Due now" : "At risk, due in " + duration;
   }
 
   /* ---------- rendering ---------- */
   function renderKpis() {
-    var now = Date.now();
     var open = data.breaches.filter(function (b) { return b.status === "open"; }).length;
     var ack = data.breaches.filter(function (b) { return b.status === "acknowledged"; }).length;
-    var legs = apiMode ? computeLegs(now) : [];
-    var overdue = legs.filter(function (l) { return l.dueMs < now; }).length;
-    var atRisk = legs.filter(function (l) { return l.dueMs >= now; }).length;
     function kpi(label, value, sub, cls) {
       return '<div class="kpi"><p class="eyebrow">' + esc(label) + '</p><p class="value' +
         (cls ? " " + cls : "") + '">' + esc(value) + '</p><p class="kpi-sub">' + esc(sub) + "</p></div>";
@@ -594,11 +613,27 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
         kpi("At risk next 4 hours", "—", "Placeholder. Computed from live due times in API mode.");
       return;
     }
+    var overdueKpi, atRiskKpi;
+    if (warningsState.error) {
+      overdueKpi = kpi("Overdue now", "Unavailable",
+        "SLA warnings could not be loaded. See the At risk and overdue tab.");
+      atRiskKpi = kpi("At risk next 4 hours", "Unavailable",
+        "SLA warnings could not be loaded. See the At risk and overdue tab.");
+    } else if (!warningsState.loaded) {
+      overdueKpi = kpi("Overdue now", "Loading", "Loading backend SLA warnings.");
+      atRiskKpi = kpi("At risk next 4 hours", "Loading", "Loading backend SLA warnings.");
+    } else {
+      overdueKpi = kpi("Overdue now", String(warningsState.overdueCount),
+        "Open ticket legs past due, computed by the backend from visible tickets.",
+        warningsState.overdueCount ? "bad" : "");
+      atRiskKpi = kpi("At risk next 4 hours", String(warningsState.atRiskCount),
+        "Open ticket legs due within 4 hours, computed by the backend from visible tickets.",
+        warningsState.atRiskCount ? "warn" : "");
+    }
     $("kpiGrid").innerHTML =
       kpi("Open breaches", String(open), open ? "Breach records nobody has acknowledged yet." : "No unacknowledged breach records.", open ? "bad" : "") +
       kpi("Acknowledged", String(ack), ack ? "Seen, not yet closed out." : "No acknowledged breach records.", ack ? "warn" : "") +
-      kpi("Overdue now", String(overdue), "Open ticket legs past due, computed from timestamps.", overdue ? "bad" : "") +
-      kpi("At risk next 4 hours", String(atRisk), "Open ticket legs due within 4 hours.", atRisk ? "warn" : "");
+      overdueKpi + atRiskKpi;
   }
 
   function renderBreaches() {
@@ -655,31 +690,44 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       $("atriskBody").innerHTML = emptyRow("Nothing computed in the demo view. Sign in to a live workspace to see tickets at risk.");
       return;
     }
-    var now = Date.now();
-    var legs = computeLegs(now);
-    var note = "Open tickets visible to you whose first-response or resolution due time has passed, or falls within the next 4 hours. " +
-      "Computed from due and outcome timestamps each time this page loads. There is no pause: the clock runs while a ticket is pending.";
-    if (data.truncated) {
-      note += " Only the first " + data.cap.toLocaleString() + " visible tickets were loaded, so this list may be incomplete.";
-    }
-    $("atriskNote").textContent = note;
-    if (!legs.length) {
-      $("atriskBody").innerHTML = emptyRow("No open ticket is overdue or due within the next 4 hours.");
+    $("atriskNote").textContent = warningsNoteText();
+    if (warningsState.error) {
+      $("atriskBody").innerHTML =
+        '<div class="empty" role="alert">Could not load SLA warnings: ' + esc(warningsState.error) +
+        " Breach records and policies are unaffected.</div>" +
+        '<div class="toolbar" style="margin-top:10px">' +
+        '<button type="button" class="btn" id="slaWarningsRetry">Retry SLA warnings</button></div>';
       return;
     }
-    var html = legs.map(function (l) {
-      var t = l.ticket;
-      var overdue = l.dueMs < now;
+    if (!warningsState.loaded) {
+      $("atriskBody").innerHTML = emptyRow("Loading SLA warnings from the backend.");
+      return;
+    }
+    if (!warningsState.items.length) {
+      $("atriskBody").innerHTML = emptyRow("No open ticket is overdue or due within the next " +
+        warningsWindowText() + ".");
+      return;
+    }
+    var html = warningsState.items.map(function (item) {
+      var overdue = item.state === "overdue";
       return "<tr>" +
-        '<td data-label="Ticket"><span class="cell-main">' + ticketLink(t.number, t.title) + "</span></td>" +
-        '<td data-label="Leg">' + esc(l.leg) + "</td>" +
-        '<td data-label="Priority"><span class="pill pri-' + esc(t.priority) + '">' + esc(cap(t.priority)) + "</span></td>" +
-        '<td data-label="Ticket status">' + esc(cap(String(t.status).replace("_", " "))) + "</td>" +
-        '<td data-label="Due"><span class="num">' + esc(fmtTime(l.due)) + "</span></td>" +
-        '<td data-label="Time left"><span class="pill ' + (overdue ? "open" : "acknowledged") + '">' + esc(relDue(l.due, now)) + "</span></td>" +
+        '<td data-label="Ticket"><span class="cell-main">' +
+          ticketLink(item.ticket_number, item.ticket_title) + "</span></td>" +
+        '<td data-label="Leg">' + esc(warningLegText(item.leg)) + "</td>" +
+        '<td data-label="Priority">' + (item.ticket_priority
+          ? '<span class="pill pri-' + esc(item.ticket_priority) + '">' +
+            esc(cap(item.ticket_priority)) + "</span>"
+          : "Not recorded") + "</td>" +
+        '<td data-label="Ticket status">' +
+          esc(cap(String(item.ticket_status || "Not recorded").replace(/_/g, " "))) + "</td>" +
+        '<td data-label="Policy">' + esc(item.policy_name || "Not recorded") + "</td>" +
+        '<td data-label="Due"><span class="num">' + esc(fmtTime(item.due_at)) + "</span></td>" +
+        '<td data-label="Time left"><span class="pill ' + (overdue ? "open" : "acknowledged") + '">' +
+          esc(warningTimeText(item)) + "</span></td>" +
         "</tr>";
     }).join("");
-    $("atriskBody").innerHTML = tableHtml(["Ticket", "Leg", "Priority", "Ticket status", "Due", "Time left"], html);
+    $("atriskBody").innerHTML = tableHtml(
+      ["Ticket", "Leg", "Priority", "Ticket status", "Policy", "Due", "Time left"], html);
   }
 
   function hoursName(id) {
@@ -953,11 +1001,65 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   }
 
   /* ---------- data loading ---------- */
+  /* Warnings have their own sequence guard and failure state, so a
+     warnings failure cannot break breaches, policies, calendars, or
+     rules, and a stale warnings response cannot overwrite a newer
+     one. loadSla calls this on every refresh, including after
+     writes through afterWrite. */
+  function loadSlaWarnings() {
+    if (!apiMode) return Promise.resolve();
+    var seq = ++warningsSeq;
+    warningsState.loading = true;
+    warningsState.error = "";
+    renderKpis();
+    renderAtRisk();
+    $("atriskBody").setAttribute("aria-busy", "true");
+    return window.NULLTickets.listSlaWarnings({
+      within_minutes: 240, include_overdue: true, limit: 500
+    }).then(function (res) {
+      if (seq !== warningsSeq) return;
+      if (!res || !Array.isArray(res.items) ||
+          !isFinite(Number(res.total)) || !isFinite(Number(res.overdue_count)) ||
+          !isFinite(Number(res.at_risk_count))) {
+        throw new Error("The backend returned an unexpected SLA warnings response.");
+      }
+      warningsState.loaded = true;
+      warningsState.loading = false;
+      warningsState.error = "";
+      warningsState.total = Number(res.total);
+      warningsState.overdueCount = Number(res.overdue_count);
+      warningsState.atRiskCount = Number(res.at_risk_count);
+      warningsState.items = res.items;
+      warningsState.withinMinutes = isFinite(Number(res.within_minutes)) && Number(res.within_minutes) > 0
+        ? Number(res.within_minutes) : 240;
+      $("atriskBody").removeAttribute("aria-busy");
+      renderKpis();
+      renderAtRisk();
+    }).catch(function (err) {
+      if (seq !== warningsSeq) return;
+      warningsState.loaded = false;
+      warningsState.loading = false;
+      warningsState.error = window.NULLTickets.errMessage(err);
+      warningsState.total = 0;
+      warningsState.overdueCount = 0;
+      warningsState.atRiskCount = 0;
+      warningsState.items = [];
+      $("atriskBody").removeAttribute("aria-busy");
+      renderKpis();
+      renderAtRisk();
+    });
+  }
+
   function loadSla() {
     var seq = ++loadSeq;
     markStale("kpiGrid", true);
+    /* Warnings render on their own as soon as they settle. loadSla
+       still waits for them before reporting completion, so refresh
+       and after-write messages do not claim success while warnings
+       are loading or have failed. */
+    var warningsPromise = loadSlaWarnings();
     var NT = window.NULLTickets;
-    return Promise.all([
+    var mainPromise = Promise.all([
       NT.listSlaBreaches(),
       NT.listSlaPolicies(),
       NT.listBusinessHours(),
@@ -971,10 +1073,12 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       data.policies = Array.isArray(res[1]) ? res[1] : [];
       data.hours = Array.isArray(res[2]) ? res[2] : [];
       data.rules = Array.isArray(res[3]) ? res[3] : [];
+      /* Tickets are still loaded for escalation event ticket lookup.
+         Breach search reads breach records. Overdue and at-risk
+         figures come from the backend warnings endpoint, not from
+         these loaded tickets. */
       data.tickets = (res[4] && res[4].tickets) || [];
-      data.truncated = !!(res[4] && res[4].truncated);
-      data.cap = (res[4] && res[4].cap) || 10000;
-      setNote("<strong>Live organization data.</strong> Breach records come from the sweep; overdue and at-risk figures are computed from due and outcome timestamps when this page loads.");
+      setNote("<strong>Live organization data.</strong> Breach records come from the sweep; overdue and at-risk warnings are computed by the backend from visible open tickets.");
       renderAll();
       return true;
     }).catch(function (err) {
@@ -984,13 +1088,14 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       setNote("<strong>Live service levels could not be loaded:</strong> " +
         esc(window.NULLTickets.errMessage(err)) + (hadData
           ? " Showing the previously loaded records, which may be out of date."
-          : " Figures below are empty placeholders, not your organization data."));
+          : " Breach, policy, calendar, and rule figures below are empty placeholders, not your organization data."));
       if (!hadData) {
-        data = { breaches: [], policies: [], hours: [], rules: [], tickets: [], truncated: false, cap: 10000 };
+        data = { breaches: [], policies: [], hours: [], rules: [], tickets: [] };
       }
       renderAll();
       return false;
     });
+    return Promise.all([mainPromise, warningsPromise]).then(function (res) { return res[0]; });
   }
 
   function guardManage() {
@@ -1008,6 +1113,9 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     show(msg);
     return loadSla().then(function (ok) {
       if (ok === false) show(msg + " The list could not be refreshed and may be out of date.");
+      else if (ok && warningsState.error) {
+        show(msg + " SLA warnings could not be refreshed and are unavailable.");
+      }
       return ok;
     }).catch(function () {
       show(msg + " The list could not be refreshed and may be out of date.");
@@ -1393,12 +1501,18 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     });
   });
   $("breachStatus").addEventListener("change", renderBreaches);
+  $("atriskBody").addEventListener("click", function (ev) {
+    if (ev.target && ev.target.id === "slaWarningsRetry") loadSlaWarnings();
+  });
   $("slaRefresh").addEventListener("click", function () {
     if (!apiMode) { show("Demo view: nothing live to refresh. Sign in to a live workspace to load service levels."); return; }
     Promise.all([loadMatrix(), loadSla()]).then(function (res) {
       if (res[1] === null) return;
-      var ok = res[1] && !matrixState.error;
-      show(ok ? "Service levels refreshed." : "Service levels could not be refreshed. The note above has the error.");
+      var ok = res[1] && !matrixState.error && !warningsState.error;
+      show(ok ? "Service levels refreshed."
+        : warningsState.error && res[1]
+          ? "Service levels refreshed, but SLA warnings could not be loaded. See the At risk and overdue tab."
+          : "Service levels could not be refreshed. The note above has the error.");
     });
   });
   $("newPolicyBtn").addEventListener("click", function () { openPolicyDialog(null); });
