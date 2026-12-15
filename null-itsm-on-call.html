@@ -219,7 +219,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       </div>
     </header>
     <div class="body">
-      <p class="panel-note">Members rotate in the order listed, each holding the schedule for the rotation interval from the rotation start. An override covering the current time wins over the rotation. On-call records who is responsible now: it does not page, call, email, or notify anyone, and escalation rules still target the people named in those rules.</p>
+      <p class="panel-note">Members rotate in the order listed, each holding the schedule for the rotation interval from the rotation start. An override covering the current time wins over the rotation. On-call records who is responsible now and does not itself page anyone. Inventory alerts can notify the current holder in-app or by email when a rule names the schedule; there is no paging, SMS, or push, and escalation rules still target the people named in those rules.</p>
       <div id="schedulesBody"></div>
     </div>
   </section>
@@ -670,7 +670,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
       markStale("kpiGrid", false);
       data.schedules = Array.isArray(res[0]) ? res[0] : [];
       data.current = Array.isArray(res[1]) ? res[1] : [];
-      setNote("<strong>Live organization data.</strong> On-call schedules load from the backend. On-call records who is responsible now; it does not page or notify anyone." +
+      setNote("<strong>Live organization data.</strong> On-call schedules load from the backend. On-call records who is responsible now and does not itself page anyone; inventory alerts can notify the current holder in-app or by email when a rule names the schedule." +
         (NT.truncationText(data.schedules, "on-call schedules") ? " " + NT.truncationText(data.schedules, "on-call schedules") : "") +
         (NT.truncationText(data.current, "current on-call holders") ? " " + NT.truncationText(data.current, "current on-call holders") : ""));
       if (selectedId && !scheduleById(selectedId)) { selectedId = null; detail = null; }

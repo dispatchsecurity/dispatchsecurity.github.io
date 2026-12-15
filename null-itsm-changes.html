@@ -184,6 +184,18 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   .conflict-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
   .conflict-list li{font-size:13px;line-height:1.5;border-top:1px solid var(--border);padding-top:8px}
   .conflict-badge{display:inline-block;border-radius:3px;padding:2px 8px;font-size:11px;font-weight:700;background:#b92d38;color:#f4eee0;margin-left:8px;vertical-align:middle}
+  /* ---------- blackout periods (warning only) ---------- */
+  .blackout-panel.has-violations{border-left-color:#7a4a12}
+  .blackout-count{display:inline-block;border-radius:3px;padding:2px 8px;font-size:11px;font-weight:700;background:#7a4a12;color:#f7ecd2}
+  .blackout-badge{display:inline-block;border-radius:3px;padding:2px 8px;font-size:11px;font-weight:700;background:#7a4a12;color:#f7ecd2;margin-left:8px;vertical-align:middle}
+  .blackout-head-actions{margin-left:auto}
+  .blackout-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+  .blackout-list li{font-size:13px;line-height:1.5;border-top:1px solid var(--border);padding-top:8px}
+  .blackout-actions{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}
+  .blackout-form{display:grid;gap:12px;margin-top:12px;border-top:1px solid var(--border);padding-top:12px}
+  .blackout-form[hidden]{display:none}
+  .blackout-violations{margin-top:12px}
+  .blackout-violations h3{font-size:13px;font-weight:700;margin:0}
   .tablefoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;font-size:12.5px;color:var(--dim)}
   .pager{display:flex;gap:4px;align-items:center}
   .pager button{min-width:32px;min-height:32px;padding:4px 8px;border-radius:3px;font-size:13px;color:var(--text)}
@@ -397,6 +409,56 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
       <p class="screen-note" id="chPermNote" role="status" aria-live="polite" hidden></p>
       <section class="conflict-panel" id="conflict-panel" aria-label="Change window conflicts"></section>
+      <section class="conflict-panel blackout-panel" id="blackout-panel" aria-label="Change blackout periods">
+        <div class="conflict-head"><h2>Blackout periods</h2><span id="blackout-count"></span>
+          <span class="blackout-head-actions"><button type="button" class="btn-ghost" id="blackout-new">Create blackout period</button></span>
+        </div>
+        <p class="conflict-note">One-time, organization-wide ranges when changes should not land. Blackout periods are warnings only: a violation never blocks approval, scheduling, or execution, including for emergency changes. No blackout periods, or no violations, does not approve any change. Inactive blackouts never warn. Times below are shown in each blackout period's own timezone, with your local time noted.</p>
+        <div id="blackout-body"></div>
+        <form class="blackout-form" id="blackout-form" hidden>
+          <div class="grid2">
+            <label class="f-label"><span class="eyebrow">Name</span><input class="field" id="blackout-name" placeholder="e.g. Year-end freeze" /></label>
+            <label class="f-label"><span class="eyebrow">Description</span><input class="field" id="blackout-desc" placeholder="What this blackout covers" /></label>
+          </div>
+          <div class="grid2">
+            <label class="f-label"><span class="eyebrow">Starts</span><input class="field" id="blackout-starts" type="datetime-local" /></label>
+            <label class="f-label"><span class="eyebrow">Ends</span><input class="field" id="blackout-ends" type="datetime-local" /></label>
+          </div>
+          <label class="f-label"><span class="eyebrow">Timezone (IANA)</span><input class="field" id="blackout-tz" list="blackout-tz-list" placeholder="e.g. America/Detroit" autocomplete="off" /></label>
+          <datalist id="blackout-tz-list">
+              <option value="UTC"></option>
+              <option value="America/New_York"></option>
+              <option value="America/Detroit"></option>
+              <option value="America/Chicago"></option>
+              <option value="America/Denver"></option>
+              <option value="America/Phoenix"></option>
+              <option value="America/Los_Angeles"></option>
+              <option value="America/Anchorage"></option>
+              <option value="Pacific/Honolulu"></option>
+              <option value="America/Toronto"></option>
+              <option value="America/Mexico_City"></option>
+              <option value="America/Sao_Paulo"></option>
+              <option value="Europe/London"></option>
+              <option value="Europe/Paris"></option>
+              <option value="Europe/Berlin"></option>
+              <option value="Africa/Cairo"></option>
+              <option value="Asia/Dubai"></option>
+              <option value="Asia/Karachi"></option>
+              <option value="Asia/Kolkata"></option>
+              <option value="Asia/Singapore"></option>
+              <option value="Asia/Shanghai"></option>
+              <option value="Asia/Tokyo"></option>
+              <option value="Australia/Sydney"></option>
+              <option value="Pacific/Auckland"></option>
+          </datalist>
+          <p class="conflict-note" style="margin:0">Start and end are entered in this timezone. The start is inclusive and the end is exclusive, so a change that only touches an edge does not violate the blackout.</p>
+          <label class="checkline"><input type="checkbox" id="blackout-active" checked /> Blackout period is active</label>
+          <p class="form-err" role="alert" id="blackout-form-err" hidden></p>
+          <div class="modal-actions"><button type="button" class="btn-cancel" id="blackout-cancel">Cancel</button>
+          <button type="submit" class="btn-primary" id="blackout-save">Create blackout period</button></div>
+        </form>
+        <div class="blackout-violations" id="blackout-violations"></div>
+      </section>
       <div class="tabs" role="tablist" aria-label="Change views" id="tabs"></div>
 
       <div id="table-region" role="tabpanel"></div>
@@ -694,7 +756,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
      GET /changes/conflicts on every apiLoad. */
   var conflictState = {mode:"demo", pairs:[], error:""};
   var conflictRefs = {};     /* change number -> true, for row badges */
-
+  /* Blackout periods (warning only, never blocking). Demo mode
+     stores nothing and invents no blackouts; API mode fills this
+     from GET /blackout-periods and /blackout-periods/violations on
+     every apiLoad, through the shared client's generic request(). */
+  var blackoutState = {mode:"demo", items:[], error:""};
+  var violationState = {mode:"demo", items:[], error:""};
+  var blackoutRefs = {};     /* change number -> true, for row badges */
+  var blackoutEditingId = null;
+  
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
   function tabOf(c){
@@ -760,11 +830,292 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     panel.innerHTML = head + note + body;
   }
 
+  function browserTz(){
+    try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; }catch(e){ return "UTC"; }
+  }
+  function fmtInTz(v, tz){
+    var d = new Date(v);
+    if(isNaN(d.getTime())) return "TBD";
+    try{
+      return d.toLocaleDateString("en-US",{timeZone:tz, month:"short", day:"2-digit", year:"numeric"}) + ", " +
+        d.toLocaleTimeString("en-US",{timeZone:tz, hour:"numeric", minute:"2-digit"}) + " " + tz;
+    }catch(e){ return fmtWhen(v) + " " + tz; }
+  }
+  /* Offset of an IANA zone at an instant, via Intl parts. */
+  function tzOffsetMs(tz, date){
+    var parts = new Intl.DateTimeFormat("en-US",{timeZone:tz, hourCycle:"h23",
+      year:"numeric", month:"2-digit", day:"2-digit",
+      hour:"2-digit", minute:"2-digit", second:"2-digit"}).formatToParts(date);
+    var got = {};
+    parts.forEach(function(part){ got[part.type] = part.value; });
+    var asUtc = Date.UTC(Number(got.year), Number(got.month) - 1, Number(got.day),
+      Number(got.hour), Number(got.minute), Number(got.second));
+    return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+  }
+  /* A datetime-local value read as wall time in tz, as a UTC instant.
+     Throws on an unknown timezone so the form can say so plainly. */
+  function zonedLocalToIso(localValue, tz){
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(localValue || "");
+    if(!m) return null;
+    var guess = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+      Number(m[4]), Number(m[5]), Number(m[6] || 0));
+    var utc = guess - tzOffsetMs(tz, new Date(guess));
+    utc = guess - tzOffsetMs(tz, new Date(utc));
+    return new Date(utc).toISOString();
+  }
+  /* An instant as a datetime-local value in tz, for the edit form. */
+  function isoToZonedLocal(v, tz){
+    var d = new Date(v);
+    if(isNaN(d.getTime())) return "";
+    try{
+      var parts = new Intl.DateTimeFormat("en-CA",{timeZone:tz, hourCycle:"h23",
+        year:"numeric", month:"2-digit", day:"2-digit",
+        hour:"2-digit", minute:"2-digit"}).formatToParts(d);
+      var got = {};
+      parts.forEach(function(part){ got[part.type] = part.value; });
+      return got.year + "-" + got.month + "-" + got.day + "T" + got.hour + ":" + got.minute;
+    }catch(e){ return ""; }
+  }
+  function blackoutLoadError(err){
+    if(err && err.status === 403){
+      return "your role needs changes:read access to view blackout periods.";
+    }
+    return window.NULLTickets.errMessage(err);
+  }
+  function renderBlackouts(){
+    var panel = document.getElementById("blackout-panel");
+    if(!panel) return;
+    var body = document.getElementById("blackout-body");
+    var violationsBox = document.getElementById("blackout-violations");
+    var count = document.getElementById("blackout-count");
+    var violations = violationState.items || [];
+    panel.className = "conflict-panel blackout-panel" +
+      (violationState.mode === "ready" && violations.length ? " has-violations" : "");
+    count.innerHTML = (violationState.mode === "ready" && violations.length)
+      ? '<span class="blackout-count">' + violations.length +
+        (violations.length === 1 ? " violation" : " violations") + '</span>' : "";
+    var canWrite = !apiMode || (permsKnown && canCreate);
+    var newBtn = document.getElementById("blackout-new");
+    if(newBtn) newBtn.hidden = apiMode && permsKnown && !canCreate;
+    if(blackoutState.mode === "demo"){
+      body.innerHTML = '<p class="conflict-note">Blackout periods are stored in the live backend and shared with your organization. Demo mode stores nothing, so no blackout periods are shown here and none are invented.</p>';
+    } else if(blackoutState.mode === "loading"){
+      body.innerHTML = '<p class="conflict-note">Loading blackout periods...</p>';
+    } else if(blackoutState.mode === "error"){
+      body.innerHTML = '<p class="conflict-note">Blackout periods could not be loaded: ' +
+        esc(blackoutState.error) + ' That does not mean there are no blackout periods.</p>';
+    } else if(blackoutState.mode === "unavailable"){
+      body.innerHTML = '<p class="conflict-note">Blackout periods could not be loaded: ' +
+        esc(blackoutState.error) + ' That does not mean there are no blackout periods.</p>';
+    } else if(!blackoutState.items.length){
+      body.innerHTML = '<p class="conflict-note">No blackout periods configured. That does not approve any change: it only means no blackout warnings apply.</p>';
+    } else {
+      body.innerHTML = '<ul class="blackout-list">' + blackoutState.items.map(function(b){
+        var viewer = "your time: " + fmtWhen(b.starts_at) + " to " + fmtWhen(b.ends_at);
+        return '<li><strong>' + esc(b.name) + '</strong> ' +
+          '<span class="chip ' + (b.is_active ? "st-approved" : "st-draft") + '">' +
+          (b.is_active ? "Active" : "Inactive") + '</span>' +
+          (canWrite && apiMode
+            ? '<span class="blackout-actions">' +
+              '<button type="button" class="row-action" data-blackout-edit="' + esc(b.id) + '">Edit</button>' +
+              '<button type="button" class="row-action" data-blackout-delete="' + esc(b.id) + '">Delete</button></span>'
+            : "") +
+          '<br><span class="dim">' + esc(fmtInTz(b.starts_at, b.timezone)) + ' to ' +
+          esc(fmtInTz(b.ends_at, b.timezone)) + ' (' + esc(viewer) + ').</span>' +
+          (b.description ? '<br><span class="dim">' + esc(b.description) + '</span>' : "") +
+          '</li>';
+      }).join("") + '</ul>' +
+        (apiMode && permsKnown && !canCreate
+          ? '<p class="conflict-note">Your role can view blackout periods. Creating, editing, or deleting one needs changes:create access.</p>'
+          : "");
+    }
+    if(violationState.mode === "demo" || violationState.mode === "unavailable"){
+      violationsBox.innerHTML = "";
+    } else if(violationState.mode === "loading"){
+      violationsBox.innerHTML = '<h3>Blackout violations</h3>' +
+        '<p class="conflict-note">Checking active changes against blackout periods...</p>';
+    } else if(violationState.mode === "error"){
+      violationsBox.innerHTML = '<h3>Blackout violations</h3>' +
+        '<p class="conflict-note">Blackout violations could not be checked: ' +
+        esc(violationState.error) + ' That does not mean there are no violations.</p>';
+    } else if(!violations.length){
+      violationsBox.innerHTML = '<h3>Blackout violations (0)</h3>' +
+        '<p class="conflict-note">No blackout violations detected. No active change window overlaps an active blackout period. That does not approve any change.</p>';
+    } else {
+      violationsBox.innerHTML = '<h3>Blackout violations (' + violations.length + ')</h3>' +
+        '<ul class="conflict-list">' + violations.map(function(v){
+          var ch = v.change || {};
+          var mins = Math.round(Number(v.overlap_minutes) || 0);
+          return '<li><a class="ref" href="null-itsm-ticket-detail.html?type=change&id=' +
+            encodeURIComponent(ch.number || "") + '">' + esc(ch.number || "") + '</a> ' +
+            esc(ch.title || "") +
+            (ch.type === "emergency" ? ' <strong>(emergency change)</strong>' : "") +
+            ' <span class="dim">(' + (STATUS_LABEL[ch.status] || esc(ch.status || "")) + ')</span>' +
+            ' overlaps blackout <strong>' + esc((v.blackout || {}).name || "") + '</strong>' +
+            '<br><span class="dim">Overlap: ' + esc(fmtWhen(v.overlap_start)) + ' to ' +
+            esc(fmtWhen(v.overlap_end)) + ' (' + mins + (mins === 1 ? " minute" : " minutes") +
+            '). Warning only: this does not block approval, scheduling, or execution.</span></li>';
+        }).join("") + '</ul>';
+    }
+  }
+  function blackoutClient(){
+    var c = (window.NULLApi && typeof window.NULLApi.getClient === "function")
+      ? window.NULLApi.getClient() : null;
+    return (c && typeof c.request === "function") ? c : null;
+  }
+  function blackoutFormError(message){
+    var el = document.getElementById("blackout-form-err");
+    if(!el) return;
+    el.textContent = message || "";
+    el.hidden = !message;
+  }
+  function openBlackoutForm(blackout){
+    var form = document.getElementById("blackout-form");
+    if(!form) return;
+    blackoutEditingId = blackout ? blackout.id : null;
+    document.getElementById("blackout-name").value = blackout ? blackout.name : "";
+    document.getElementById("blackout-desc").value = blackout ? (blackout.description || "") : "";
+    document.getElementById("blackout-tz").value = blackout ? blackout.timezone : browserTz();
+    document.getElementById("blackout-starts").value = blackout
+      ? isoToZonedLocal(blackout.starts_at, blackout.timezone) : "";
+    document.getElementById("blackout-ends").value = blackout
+      ? isoToZonedLocal(blackout.ends_at, blackout.timezone) : "";
+    document.getElementById("blackout-active").checked = blackout ? !!blackout.is_active : true;
+    document.getElementById("blackout-save").textContent = blackout
+      ? "Save blackout period" : "Create blackout period";
+    blackoutFormError("");
+    form.hidden = false;
+    document.getElementById("blackout-name").focus();
+  }
+  function closeBlackoutForm(){
+    var form = document.getElementById("blackout-form");
+    if(form) form.hidden = true;
+    blackoutEditingId = null;
+    blackoutFormError("");
+  }
+  function submitBlackoutForm(e){
+    e.preventDefault();
+    if(!apiMode){
+      toast("Blackout periods need a live backend session. Sign in to a live organization to create one; nothing was stored.");
+      return;
+    }
+    var name = document.getElementById("blackout-name").value.trim();
+    var startsLocal = document.getElementById("blackout-starts").value;
+    var endsLocal = document.getElementById("blackout-ends").value;
+    var tz = document.getElementById("blackout-tz").value.trim();
+    if(!name){ blackoutFormError("Give the blackout period a name."); return; }
+    if(!startsLocal || !endsLocal){
+      blackoutFormError("Give the blackout period a start and an end."); return;
+    }
+    if(!tz){ blackoutFormError("Give the blackout period a timezone, for example America/Detroit."); return; }
+    var startsAt, endsAt;
+    try{
+      startsAt = zonedLocalToIso(startsLocal, tz);
+      endsAt = zonedLocalToIso(endsLocal, tz);
+    }catch(err){
+      blackoutFormError("timezone must be a valid IANA timezone name");
+      return;
+    }
+    if(!startsAt || !endsAt){ blackoutFormError("Give the blackout period a valid start and end."); return; }
+    var c = blackoutClient();
+    if(!c){ blackoutFormError("API client is not available."); return; }
+    var body = {
+      name: name,
+      description: document.getElementById("blackout-desc").value,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      timezone: tz,
+      is_active: document.getElementById("blackout-active").checked
+    };
+    var editing = blackoutEditingId;
+    var saveBtn = document.getElementById("blackout-save");
+    var request = editing
+      ? c.request("/api/v1/blackout-periods/" + encodeURIComponent(editing),
+          {method:"PATCH", body:body})
+      : c.request("/api/v1/blackout-periods", {method:"POST", body:body});
+    window.NullBusy.run(saveBtn, request.then(function(){
+      closeBlackoutForm();
+      return apiLoad().catch(function(){ pendingRefreshError = true; });
+    }).then(function(){
+      toast(editing ? "Blackout period saved." : "Blackout period created.");
+    }).catch(function(err){
+      /* 409 duplicate and 400 validation: the server message shows
+         in the form, exactly as the backend sent it. */
+      blackoutFormError(window.NULLTickets.errMessage(err));
+    }));
+  }
+  function openBlackoutDelete(blackout, trigger){
+    var lastFocus = trigger || document.activeElement;
+    modalRoot.innerHTML =
+      '<div class="modal-back" id="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-label="Delete blackout period">' +
+        '<div class="modal-head"><h2>Delete this blackout period?</h2><button type="button" id="modal-close" aria-label="Close dialog" style="font-size:22px;line-height:1;padding:4px 8px">×</button></div>' +
+        '<div class="modal-body">' +
+          '<p style="margin:0;font-size:14px;line-height:1.55">Delete <strong>' + esc(blackout.name) +
+          '</strong>? Changes are not touched, and its warnings stop applying.</p>' +
+          '<p class="form-err" role="alert" id="blackout-delete-err" hidden></p>' +
+          '<div class="modal-actions"><button type="button" class="btn-cancel" id="blackout-delete-cancel">Cancel</button>' +
+          '<button type="button" class="btn-primary" id="blackout-delete-confirm">Delete blackout period</button></div>' +
+        '</div></div></div>';
+    function close(restore){
+      closeModal();
+      if(restore && lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    document.getElementById("modal-close").addEventListener("click", function(){ close(true); });
+    document.getElementById("blackout-delete-cancel").addEventListener("click", function(){ close(true); });
+    document.getElementById("modal-back").addEventListener("click", function(e){ if(e.target === this) close(true); });
+    document.getElementById("blackout-delete-cancel").focus();
+    document.getElementById("blackout-delete-confirm").addEventListener("click", function(){
+      var c = blackoutClient();
+      var errEl = document.getElementById("blackout-delete-err");
+      if(!c){
+        errEl.textContent = "API client is not available.";
+        errEl.hidden = false;
+        return;
+      }
+      window.NullBusy.run(this,
+        c.request("/api/v1/blackout-periods/" + encodeURIComponent(blackout.id),
+          {method:"DELETE"}).then(function(){
+            close(false);
+            return apiLoad().catch(function(){ pendingRefreshError = true; });
+          }).then(function(){
+            toast("Blackout period deleted.");
+          }).catch(function(err){
+            errEl.textContent = window.NULLTickets.errMessage(err);
+            errEl.hidden = false;
+          }));
+    });
+  }
+  document.getElementById("blackout-new").addEventListener("click", function(){
+    if(!apiMode){
+      toast("Blackout periods need a live backend session. Sign in to a live organization to create one; nothing was stored.");
+      return;
+    }
+    openBlackoutForm(null);
+  });
+  document.getElementById("blackout-cancel").addEventListener("click", closeBlackoutForm);
+  document.getElementById("blackout-form").addEventListener("submit", submitBlackoutForm);
+  document.getElementById("blackout-body").addEventListener("click", function(e){
+    var editBtn = e.target.closest("[data-blackout-edit]");
+    var deleteBtn = e.target.closest("[data-blackout-delete]");
+    if(editBtn){
+      var toEdit = blackoutState.items.filter(function(b){
+        return String(b.id) === editBtn.getAttribute("data-blackout-edit");
+      })[0];
+      if(toEdit) openBlackoutForm(toEdit);
+    } else if(deleteBtn){
+      var toDelete = blackoutState.items.filter(function(b){
+        return String(b.id) === deleteBtn.getAttribute("data-blackout-delete");
+      })[0];
+      if(toDelete) openBlackoutDelete(toDelete, deleteBtn);
+    }
+  });
+
   var PAGE_SIZE = 10;
   var page = 1;
   function render(){
     renderTabs();
     renderConflicts();
+    renderBlackouts();
     var allRows = visible();
     var pages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
     if(page > pages) page = pages;
@@ -799,7 +1150,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           if(canCancel(c)) acts += ' <button type="button" class="row-action" data-cancel="'+esc(c.ref)+'">Cancel</button>';
           return '<tr>'+
             '<td data-label="#"><a class="ref" href="null-itsm-ticket-detail.html?type=change&id='+encodeURIComponent(c.ref)+'">'+esc(c.ref)+'</a></td>'+
-            '<td data-label="Title" class="title-cell">'+esc(c.title)+(conflictRefs[c.ref] ? '<span class="conflict-badge">Conflict</span>' : '')+'</td>'+
+            '<td data-label="Title" class="title-cell">'+esc(c.title)+(conflictRefs[c.ref] ? '<span class="conflict-badge">Conflict</span>' : '')+(blackoutRefs[c.ref] ? '<span class="blackout-badge">Blackout</span>' : '')+'</td>'+
             '<td data-label="Risk"><span class="chip risk-'+esc(c.risk)+'">'+esc(c.risk)+'</span></td>'+
             '<td data-label="Type" class="nowrap">'+esc(c.type)+'</td>'+
             '<td data-label="Status"><span class="chip st-'+esc(c.status)+'">'+STATUS_LABEL[c.status]+'</span></td>'+
@@ -1259,10 +1610,55 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       render();
     });
   }
+  function apiLoadBlackouts(seq){
+    /* Same page-owned pattern as conflicts: a failed load is shown
+       as unchecked, never as no blackout periods or no violations,
+       and it never blocks the change list itself. */
+    var c = blackoutClient();
+    if(!c){
+      blackoutState = {mode:"error", items:[], error:"API client is not available."};
+      violationState = {mode:"error", items:[], error:"API client is not available."};
+      blackoutRefs = {};
+      renderBlackouts();
+      return;
+    }
+    if(blackoutState.mode !== "ready"){
+      blackoutState = {mode:"loading", items:[], error:""};
+    }
+    if(violationState.mode !== "ready"){
+      violationState = {mode:"loading", items:[], error:""};
+    }
+    renderBlackouts();
+    c.request("/api/v1/blackout-periods", {}).then(function(rows){
+      if(seq !== changesSeq) return;
+      blackoutState = {mode:"ready", items:Array.isArray(rows) ? rows : [], error:""};
+      render();
+    }).catch(function(err){
+      if(seq !== changesSeq) return;
+      blackoutState = {mode:"error", items:[], error:blackoutLoadError(err)};
+      render();
+    });
+    c.request("/api/v1/blackout-periods/violations", {}).then(function(rows){
+      if(seq !== changesSeq) return;
+      var items = Array.isArray(rows) ? rows : [];
+      violationState = {mode:"ready", items:items, error:""};
+      blackoutRefs = {};
+      items.forEach(function(v){
+        if(v.change) blackoutRefs[v.change.number] = true;
+      });
+      render();
+    }).catch(function(err){
+      if(seq !== changesSeq) return;
+      violationState = {mode:"error", items:[], error:blackoutLoadError(err)};
+      blackoutRefs = {};
+      render();
+    });
+  }
   function apiLoad(){
     var T = window.NULLTickets;
     var seq = ++changesSeq;
     apiLoadConflicts(seq);
+    apiLoadBlackouts(seq);
     markStale("table-region", true);
     return T.listChanges().then(function(rows){
       if(seq !== changesSeq) return;
@@ -1316,8 +1712,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(window.NULLTickets){
       window.NULLTickets.whenReady(function(st){
         if(st === "api") apiEnter();
-        else if(st === "down") window.NULLTickets.showApiBanner("down");
-        else if(st === "signedout") window.NULLTickets.showApiBanner("signedout");
+        else if(st === "down" || st === "signedout"){
+          blackoutState = {mode:"unavailable", items:[], error: st === "down"
+            ? "the live backend is unavailable." : "you are signed out of the live backend."};
+          violationState = {mode:"unavailable", items:[], error:""};
+          renderBlackouts();
+          window.NULLTickets.showApiBanner(st);
+        }
       });
       return;
     }
