@@ -335,6 +335,11 @@
     return client().importVulnScanResults(id, results);
   }
   function listCves(filters) { return listWithTotal(API + '/vulnerabilities/cves', filters || {}); }
+  /* Encryption and USB detection posture (computed server-side,
+     detection only; summary envelope returned as-is). */
+  function getEncryptionPosture() {
+    return req(API + '/misconfigurations/encryption-posture');
+  }
 
   /* ---------------- tickets (for the detail page's Related tab) ---------------- */
   function listTickets(params) {
@@ -385,14 +390,47 @@
     return 'Not live · ' + lv.detail;
   }
 
-  /** Patch compliance for one endpoint from the findings list. */
-  function patchCompliance(ep, findings) {
+  /**
+   * Patch state for one endpoint. Compliant requires proof: the
+   * patch findings source loaded, scan evidence exists for this
+   * endpoint (a completed patch scan, or patch findings recorded
+   * from one), and no missing findings are open. A failed load or
+   * an endpoint with no scan recorded is Unknown, never compliant:
+   * an empty findings list alone proves nothing.
+   * evidence: {scans, findingsLoaded, scansLoaded}. Callers that
+   * pass no evidence get Unknown rather than a guessed compliant.
+   */
+  function patchCompliance(ep, findings, evidence) {
     var mine = (findings || []).filter(function (f) { return String(f.endpoint_id) === String(ep.id); });
     var open = mine.filter(function (f) { return f.status === 'missing'; });
     var crit = open.filter(function (f) {
       return String(f.patch_severity || '').toLowerCase() === 'critical';
     }).length;
-    return { total: mine.length, open: open.length, critical: crit, compliant: open.length === 0 };
+    var ev = evidence || {};
+    var findingsLoaded = ev.findingsLoaded === true;
+    var scansLoaded = ev.scansLoaded === true;
+    var scanned = mine.length > 0 || (ev.scans || []).some(function (s) {
+      return String(s.endpoint_id) === String(ep.id) && s.status === 'completed';
+    });
+    var state, label;
+    if (open.length > 0) {
+      state = 'missing';
+      label = open.length + ' missing' + (crit ? ' · ' + crit + ' critical' : '');
+    } else if (!findingsLoaded || !scansLoaded) {
+      state = 'unknown';
+      label = 'Unknown: patch data not loaded';
+    } else if (!scanned) {
+      state = 'unknown';
+      label = 'Unknown: no scan recorded';
+    } else {
+      state = 'compliant';
+      label = 'Compliant';
+    }
+    return {
+      total: mine.length, open: open.length, critical: crit,
+      compliant: state === 'compliant', state: state, label: label,
+      scanned: scanned
+    };
   }
 
   /** Open vulnerability count for one endpoint from the findings list. */
@@ -553,6 +591,7 @@
     getVulnScan: getVulnScan,
     importVulnScanResults: importVulnScanResults,
     listCves: listCves,
+    getEncryptionPosture: getEncryptionPosture,
     listTickets: listTickets,
     listWithTotal: listWithTotal,
     truncationText: truncationText,

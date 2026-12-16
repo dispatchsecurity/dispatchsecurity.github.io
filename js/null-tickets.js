@@ -1214,9 +1214,20 @@
   var PRI = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };
   function priLabel(p) { return PRI[String(p || "").toLowerCase()] || "Medium"; }
   var STATUS = { open: "Open", in_progress: "In Progress", pending: "Pending", resolved: "Resolved", closed: "Closed", on_hold: "On Hold" };
-  function statusLabel(s) { return STATUS[String(s || "").toLowerCase()] || "Open"; }
-  var SOURCE = { portal: "Portal", email: "Email", api: "API", import: "Import" };
-  function sourceLabel(s) { return SOURCE[String(s || "").toLowerCase()] || cap(s || "Portal"); }
+  /* Unknown or missing values stay unknown, with the recorded value
+     preserved. They never default to Open or Portal, which would
+     hide malformed or newer backend values. */
+  function statusLabel(s) {
+    var key = String(s || "").trim().toLowerCase();
+    if (STATUS[key]) return STATUS[key];
+    return key ? "Unknown status (recorded: " + String(s).trim() + ")" : "Unknown status";
+  }
+  var SOURCE = { portal: "Portal", email: "Email", api: "API", import: "Import", technician: "Technician" };
+  function sourceLabel(s) {
+    var key = String(s || "").trim().toLowerCase();
+    if (SOURCE[key]) return SOURCE[key];
+    return key ? "Unknown source (recorded: " + String(s).trim() + ")" : "Unknown source";
+  }
   /* SLA legs still owed: a leg already satisfied (first response
      recorded, or the ticket resolved/closed) must not read Overdue or
      Breached just because its due time has passed. */
@@ -1258,7 +1269,7 @@
       subcategory: t.subcategory || "",
       priority: priLabel(t.priority),
       priorityKey: String(t.priority || "medium").toLowerCase(),
-      status: String(t.status || "open").toLowerCase(),
+      status: String(t.status || "").trim().toLowerCase(),
       statusLabel: statusLabel(t.status),
       sla: slaText(t),
       slaState: st,
@@ -1270,7 +1281,7 @@
       groupId: t.assignment_group_id || null,
       assignmentState: t.assignment_state || "unassigned",
       source: sourceLabel(t.source),
-      sourceKey: String(t.source || "portal").toLowerCase(),
+      sourceKey: String(t.source || "").trim().toLowerCase(),
       requestType: t.request_type || "incident",
       impact: t.impact || "",
       urgency: t.urgency || "",
