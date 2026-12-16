@@ -671,23 +671,30 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   var PER_PAGE = 5;
 
   /* ---------- permissions ---------- */
-  var LOCKED_PERMS = ["platform:admins:manage", "platform:roles:manage", "platform:boundaries:manage"];
+  /* Permission ids mirror PLATFORM_PERMISSIONS in the backend
+     (app/permissions.py); do not invent ids here. Only
+     platform:roles:manage is Super Admin-only in the backend. */
+  var LOCKED_PERMS = ["platform:roles:manage"];
   var PERMISSIONS = [
-    { id:"platform:admins:manage",    label:"Manage platform administrators", locked:true },
-    { id:"platform:roles:manage",     label:"Modify platform roles", locked:true },
-    { id:"platform:boundaries:manage",label:"Change platform boundaries", locked:true },
-    { id:"platform:tenants:manage",   label:"Manage tenants" },
-    { id:"platform:tenants:view",     label:"View tenants" },
-    { id:"platform:audit:view",       label:"View platform audit logs" },
-    { id:"platform:audit:export",     label:"Export platform audit logs" },
-    { id:"platform:billing:manage",   label:"Manage billing and subscriptions" },
-    { id:"platform:security:manage",  label:"Manage platform security posture" },
-    { id:"platform:security:respond", label:"Respond to platform security incidents" },
-    { id:"platform:support:respond",  label:"Respond to support requests and platform incidents" },
-    { id:"platform:settings:manage",  label:"Manage platform settings" },
-    { id:"platform:sessions:revoke",  label:"Revoke platform admin sessions" },
-    { id:"platform:elevated:grant",   label:"Grant temporary elevated access" },
-    { id:"platform:access:review",    label:"Record permission reviews" }
+    { id:"platform:tenants:read",        label:"View customer organizations" },
+    { id:"platform:tenants:manage",      label:"Manage customer organizations" },
+    { id:"platform:users:read",          label:"View platform admin users" },
+    { id:"platform:users:manage",        label:"Create and suspend platform admin users" },
+    { id:"platform:roles:read",          label:"View platform roles" },
+    { id:"platform:roles:manage",        label:"Manage platform roles and permissions", locked:true },
+    { id:"platform:audit:read",          label:"Read platform audit logs" },
+    { id:"platform:support:read",        label:"View support access grants" },
+    { id:"platform:support:manage",      label:"Request, approve, and revoke support access grants" },
+    { id:"platform:security:read",       label:"View platform security posture" },
+    { id:"platform:security:manage",     label:"Manage platform security settings" },
+    { id:"platform:billing:read",        label:"View billing and subscriptions" },
+    { id:"platform:billing:manage",      label:"Manage billing and subscriptions" },
+    { id:"platform:subscriptions:read",  label:"View subscription plans and status" },
+    { id:"platform:subscriptions:manage",label:"Manage subscriptions and entitlements" },
+    { id:"platform:settings:manage",     label:"Manage platform settings" },
+    { id:"platform:health:read",         label:"View platform health and tenant health" },
+    { id:"platform:ops:read",            label:"View operations monitoring and alerts" },
+    { id:"platform:ops:manage",          label:"Manage operations alert rules" }
   ];
   function permLabel(id){
     for(var i=0;i<PERMISSIONS.length;i++){ if(PERMISSIONS[i].id===id) return PERMISSIONS[i].label; }
@@ -695,15 +702,17 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   }
   function isLocked(id){ return LOCKED_PERMS.indexOf(id) !== -1; }
   var ALL_PERMS = PERMISSIONS.map(function(p){ return p.id; });
+  var READ_PERMS = ALL_PERMS.filter(function(id){ return /:read$/.test(id); });
 
-  /* ---------- platform role definitions (structure, not accounts) ---------- */
+  /* ---------- platform role definitions (structure, not accounts) ----------
+     Mirrors PLATFORM_ROLE_TEMPLATES in the backend. */
   var SEED_ROLES = [
-    { name:"Platform Super Admin", desc:"Full platform control including platform administrators and platform boundaries.", scope:"Platform-wide", access:"Full Access", perms:ALL_PERMS.slice() },
-    { name:"Platform Administrator", desc:"Administer tenants, platform configuration, and support operations.", scope:"Platform-wide", access:"Privileged", perms:["platform:tenants:manage","platform:tenants:view","platform:audit:view","platform:support:respond","platform:settings:manage","platform:sessions:revoke","platform:elevated:grant","platform:access:review"] },
-    { name:"Platform Support", desc:"Support customer organizations and resolve platform incidents.", scope:"Tenants · Support", access:"Least Privilege", perms:["platform:tenants:view","platform:audit:view","platform:support:respond","platform:access:review"] },
-    { name:"Security Administrator", desc:"Platform security posture, incident response, and audit.", scope:"Security · Audit", access:"Privileged", perms:["platform:security:manage","platform:security:respond","platform:audit:view","platform:audit:export","platform:tenants:view","platform:sessions:revoke","platform:access:review"] },
-    { name:"Billing Administrator", desc:"Subscriptions, billing, and tenant entitlements.", scope:"Billing · Tenants", access:"Privileged", perms:["platform:billing:manage","platform:tenants:view","platform:audit:view"] },
-    { name:"Platform Auditor", desc:"Read-only platform audit and compliance review.", scope:"Audit Logs · Reports", access:"Read-Only", perms:["platform:audit:view","platform:audit:export","platform:tenants:view"] }
+    { name:"Platform Super Admin", desc:"Full platform administration; only role managing platform roles / the Super Admin boundary.", scope:"Platform-wide", access:"Full Access", perms:ALL_PERMS.slice() },
+    { name:"Platform Administrator", desc:"Manage platform users and tenants; assign non-Super-Admin platform roles.", scope:"Platform-wide", access:"Privileged", perms:ALL_PERMS.filter(function(id){ return id !== "platform:roles:manage"; }) },
+    { name:"Platform Support", desc:"Support customer tenants via explicit, time-boxed, audited access grants.", scope:"Tenants \u00b7 Support", access:"Privileged", perms:["platform:tenants:read","platform:users:read","platform:support:read","platform:support:manage","platform:audit:read","platform:health:read","platform:ops:read"] },
+    { name:"Security Administrator", desc:"Platform security posture, monitoring, and audit.", scope:"Security \u00b7 Audit", access:"Privileged", perms:["platform:security:read","platform:security:manage","platform:audit:read","platform:tenants:read","platform:health:read","platform:ops:read","platform:ops:manage"] },
+    { name:"Billing Administrator", desc:"Billing, subscriptions, and usage metering.", scope:"Billing \u00b7 Tenants", access:"Privileged", perms:["platform:billing:read","platform:billing:manage","platform:subscriptions:read","platform:subscriptions:manage","platform:tenants:read"] },
+    { name:"Platform Auditor", desc:"Read-only platform audit and reporting.", scope:"Audit Logs \u00b7 Reports", access:"Read-Only", perms:READ_PERMS.slice() }
   ];
   /* No seeded platform admins: the directory starts empty. */
 
@@ -716,7 +725,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         if(d && d.v === 2 && Array.isArray(d.admins) &&
            d.admins.every(function(a){ return a && typeof a.name === "string" && typeof a.username === "string" && typeof a.email === "string"; }) &&
            Array.isArray(d.roles) && d.roles.length){
-          admins = d.admins; roles = d.roles; return;
+          admins = d.admins; roles = d.roles;
+        roles.forEach(function(r){ r.perms = (r.perms || []).filter(function(id){ return ALL_PERMS.indexOf(id) !== -1; }); });
+        return;
         }
       }
     }catch(e){}

@@ -459,6 +459,17 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </form>
         <div class="blackout-violations" id="blackout-violations"></div>
       </section>
+      <section class="cal-panel" id="changeCalendar" aria-label="Change maintenance calendar">
+        <div class="cal-head">
+          <h2 id="changeCalendarTitle">Maintenance calendar</h2>
+          <button type="button" class="btn-ghost" id="changeCalendarPrev">Previous month</button>
+          <button type="button" class="btn-ghost" id="changeCalendarToday">This month</button>
+          <button type="button" class="btn-ghost" id="changeCalendarNext">Next month</button>
+        </div>
+        <p class="cal-note">Read-only month view of scheduled change windows and blackout periods, with conflict and blackout-violation badges. Display only: conflicts and blackouts are warnings and never block approval, scheduling, or execution.</p>
+        <div id="changeCalendarBody" role="status" aria-live="polite"><p class="cal-state">Loading change calendar…</p></div>
+      </section>
+
       <div class="tabs" role="tablist" aria-label="Change views" id="tabs"></div>
 
       <div id="table-region" role="tabpanel"></div>
@@ -1735,6 +1746,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-change-calendar.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

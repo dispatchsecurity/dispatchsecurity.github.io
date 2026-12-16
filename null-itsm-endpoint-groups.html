@@ -770,7 +770,7 @@ function policyGroups(){
 function renderPolicies(){
   var groups=policyGroups();
   var policies=loadPolicies();
-  var h='<p class="dim">Draft policies are stored in this browser only (localStorage key <span class="mono">null-itsm-endpoint-policies-v1</span>). There is no policy object in the API yet, so nothing here is enforced: a deployment schedule below is a plan, not a running schedule. Compliance numbers are computed from loaded findings for the policy\'s target group.</p>';
+  var h='<p class="dim">Draft policies are stored in this browser only (localStorage key <span class="mono">null-itsm-endpoint-policies-v1</span>). These browser-local drafts are not API objects, so nothing here is enforced: deployment policies and device policies exist in the API, but group-targeted device policies do not, and a deployment schedule below is a plan, not a running schedule. Compliance numbers are computed from loaded findings for the policy\'s target group.</p>';
   h+='<div style="margin:0 0 14px"><button type="button" class="btn-primary" id="newPolBtn">+ New draft policy</button></div>';
   h+='<div id="polForm"></div>';
   if(policies.length===0){

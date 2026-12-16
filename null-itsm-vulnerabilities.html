@@ -943,7 +943,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var note = document.querySelector('.demo-note');
     if (note){
       note.hidden = false;
-      if (engines.length===0) note.innerHTML = '<b>No live scanner is connected.</b> Findings will appear once a scan source is connected — add a manual engine below to import results, or configure a Greenbone engine.';
+      if (engines.length===0 && findings.length===0) note.innerHTML = '<b>No scan engines are configured and no findings are recorded.</b> Add a manual engine below to import results, configure a Greenbone engine, or run an agent vulnerability scan from an endpoint.'; else if (engines.length===0) note.innerHTML = '<b>No scan engines are configured.</b> The findings below came from another source, such as agent vulnerability scans. Add a manual engine below to import results, or configure a Greenbone engine.';
       else note.innerHTML = '<b>Live data from the NULL backend.</b> '+engines.length+' scan engine'+(engines.length===1?'':'s')+' configured. Only verified scanner findings are shown.';
       var trunc = (window.NULLEndpoints && window.NULLEndpoints.truncationText)
         ? [E.truncationText(findings,'vulnerability findings'), E.truncationText(endpoints,'endpoints'),
@@ -1620,7 +1620,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
   function enforcementLabel(f){
     if (f.remediation_enforcement === 'ticket') return '<span class="p2-tag warn">Manual ticket</span>';
-    if (f.remediation_enforcement === 'config_apply_queued') return '<span class="p2-tag bad">Queued only — NOT enforced</span>';
+    if (f.remediation_enforcement === 'config_apply_queued') return '<span class="p2-tag warn">Queued, awaiting verification</span>';
     if (f.remediation_enforcement) return '<span class="p2-tag sak">' + esc(f.remediation_enforcement) + '</span>';
     return '<span style="color:var(--muted)">—</span>';
   }
@@ -1676,13 +1676,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           b.addEventListener('click', function(){
             window.NullBusy.run(b, apiReq('/api/v1/misconfigurations/findings/' + encodeURIComponent(b.getAttribute('data-mc-job')) + '/deploy', {method: 'POST', body: {action: 'config_apply_job'}}).then(function(res){
               var warn = document.getElementById('mcWarn');
-              var msg = res.warning || 'The config_apply job is QUEUED, not enforced: the agent does not implement config_apply yet.';
+              var msg = res.note || 'The config_apply job is queued. The agent applies the setting and verifies it by reading the state back; the finding stays open until a verification scan confirms the misconfiguration is gone.';
               if (warn){
                 warn.hidden = false;
-                warn.classList.add('bad');
-                warn.innerHTML = '<b>Job queued — NOT enforced.</b> ' + esc(msg) + ' Enforcement reported by the API: <b>' + esc(res.enforcement || 'not_implemented') + '</b>.';
+                warn.classList.remove('bad');
+                warn.innerHTML = '<b>Job queued, awaiting verification.</b> ' + esc(msg) + ' Enforcement reported by the API: <b>' + esc(res.enforcement || 'agent_applies') + '</b>.';
               }
-              toast('Config job queued — NOT enforced (config_apply is not implemented in the agent).');
+              toast('Config job queued. The agent applies and read-back verifies; the finding stays open until a verification scan confirms it.');
               refresh();
             }).catch(function(err){ toast(E.errMessage(err)); }));
           });

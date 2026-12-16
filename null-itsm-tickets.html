@@ -440,6 +440,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </section>
 
+      <section class="tb-panel" id="ticketBoard" aria-label="Incident task board">
+        <h2>Incident Task Board</h2>
+        <p class="tb-copy">The tickets visible to you, grouped by the existing statuses: Open, In Progress, Pending, Resolved, and Closed. There is no On Hold status in NULL, so there is no On Hold column. Cards link to ticket detail, and Move uses the existing status transition with its permission and visibility rules; a failed move is reported here and the card stays put.</p>
+        <p class="tb-msg" id="ticketBoardMsg" aria-live="polite" hidden></p>
+        <div id="ticketBoardBody" role="status" aria-live="polite"><p class="tb-state">Loading ticket board…</p></div>
+      </section>
+
       <div class="foot-note"><span>NULL ITSM — Service Desk</span><span>Tickets · Incidents · Requests · Changes</span></div>
     </main>
 
@@ -1024,6 +1031,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-ticket-board.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

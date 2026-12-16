@@ -496,6 +496,24 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </form>
       </section>
 
+      <section class="ps-panel" id="endpointPosture" aria-label="Endpoint posture summary">
+        <h2>Endpoint Posture Summary</h2>
+        <p class="ps-copy">Descriptive counts the backend computes from stored signals: critical patches missing, open KEV findings, open misconfigurations by severity, end-of-life software, firing inventory alerts, fresh utilization attention, stale check-in, and stale or unknown inventory. This is not a compliance or risk score: no composite score or grade is computed. Unknown and stale counts are shown beside every signal and are never folded into zero.</p>
+        <div id="postureBody" role="status" aria-live="polite"><p class="ps-state">Loading endpoint posture…</p></div>
+      </section>
+
+      <section class="ps-panel" id="softwareInventory" aria-label="Fleet software inventory">
+        <h2>Fleet Software Inventory</h2>
+        <p class="ps-copy">Software products aggregated from the latest software list each agent collected, with versions exactly as collected. This is application discovery only: NULL does not allowlist, blocklist, or otherwise enforce what may run, and no version is called outdated. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having nothing installed.</p>
+        <div class="ps-tools">
+          <label class="flabel" style="margin:0"><span class="eyebrow">Search products</span>
+            <input class="field" id="softwareSearch" type="search" placeholder="e.g. chrome" aria-label="Search collected software products" />
+          </label>
+          <button type="button" class="btn-ghost" id="softwareSearchBtn">Search</button>
+        </div>
+        <div id="softwareInventoryBody" role="status" aria-live="polite"><p class="ps-state">Loading software inventory…</p></div>
+      </section>
+
       <section class="bd-panel" id="browserInventory" aria-label="Browser inventory">
         <h2>Browser Inventory</h2>
         <p class="bd-copy">Known browsers detected in the latest software inventory each agent collected, with the version exactly as collected. This is inventory only: NULL does not restrict browsers, manage extensions, or filter web traffic, and no enforcement is claimed. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having no browsers.</p>
@@ -732,7 +750,7 @@ function rebuildGroups(){
   if(opts.indexOf(cur)>-1) sel.value=cur;
 }
 
-/* Draft groups (browser-local only — the API has no endpoint-group model).
+/* Draft groups (browser-local only; saved endpoint groups live in the API, see the Endpoint Groups page).
    See js/null-endpoints.js. */
 function draftGroups(){ return (window.NULLEndpoints ? NULLEndpoints.loadDraftGroups() : []); }
 function draftGroupName(ep){
@@ -1125,7 +1143,7 @@ function openEnrollModal(){
   '<div id="tokenOut"></div>'+
   '<h4 style="margin:16px 0 6px">Enrollment tokens</h4><div id="tokenList"><p class="dim">Loading…</p></div>'+
   '<h4 style="margin:16px 0 6px">Agent releases</h4><div id="releaseList"><p class="dim">Loading…</p></div>'+
-  '<p class="dim" style="margin:14px 0 0">No agent binary is published yet — the agent repo does not exist. Enrollment is exercised today through the agent API (see the boundary report); the console never claims a device ran the agent until it actually checks in.</p>'+
+  '<p class="dim" style="margin:14px 0 0">No agent binary is published yet. Enrollment is exercised today through the agent API; the console never claims a device ran the agent until it actually checks in.</p>'+
   '<div class="formfoot"><button type="button" class="btn-ghost" id="mCancel">Close</button></div></div></div></div>';
   function close(){ root.innerHTML=""; }
   document.getElementById("mClose").addEventListener("click",close);
@@ -1721,6 +1739,7 @@ var epBootTries = 0;
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-inventory-alerts.js"></script>
 <script src="js/null-browser-dex.js"></script>
+<script src="js/null-endpoint-posture.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>
