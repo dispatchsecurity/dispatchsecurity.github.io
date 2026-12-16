@@ -237,6 +237,14 @@
   function getEndpointUtilization(id, params) {
     return req(q(API + '/endpoints/' + encodeURIComponent(id) + '/utilization', params || {}));
   }
+  /* Cross-module posture summary and fleet software aggregation
+     (computed reads; summary envelopes, returned as-is). */
+  function getPostureSummary() {
+    return req(API + '/endpoints/posture-summary');
+  }
+  function getSoftwareInventory(params) {
+    return req(q(API + '/endpoints/software-inventory', params || {}));
+  }
   function listEnrollmentTokens() { return listWithTotal(API + '/endpoints/enrollment-tokens'); }
   function createEnrollmentToken(hours) { return client().createEnrollmentToken(hours || 24); }
   function revokeEnrollmentToken(id) { return client().revokeEnrollmentToken(id); }
@@ -498,6 +506,8 @@
     getBrowserInventory: getBrowserInventory,
     getUtilization: getUtilization,
     getEndpointUtilization: getEndpointUtilization,
+    getPostureSummary: getPostureSummary,
+    getSoftwareInventory: getSoftwareInventory,
     listEnrollmentTokens: listEnrollmentTokens,
     createEnrollmentToken: createEnrollmentToken,
     revokeEnrollmentToken: revokeEnrollmentToken,
