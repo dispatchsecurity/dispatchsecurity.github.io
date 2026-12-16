@@ -261,6 +261,12 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
           <option value="app_deployments">App deployments</option>
           <option value="misconfig_findings">Misconfiguration findings</option>
           <option value="inventory_alerts">Inventory alerts</option>
+          <option value="changes">Changes</option>
+          <option value="problems">Problems</option>
+          <option value="requests">Requests</option>
+          <option value="knowledge">Knowledge</option>
+          <option value="major_incidents">Major incidents</option>
+          <option value="sla_breaches">SLA breaches</option>
         </select>
         <input class="field" id="rpSearch" type="search" placeholder="Search reports" aria-label="Search reports" />
         <button type="button" class="btn btn-primary" data-rep-manage id="newReportBtn">New report</button>
@@ -452,7 +458,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
   var editorFilters = [];
   var pendingConfirm = null;
 
-  var ENTITY_LABEL = { tickets: "Tickets", vulnerabilities: "Vulnerabilities", endpoints: "Endpoints", patch_findings: "Patch findings", patch_deployments: "Patch deployments", app_deployments: "App deployments", misconfig_findings: "Misconfiguration findings", inventory_alerts: "Inventory alerts" };
+  var ENTITY_LABEL = { tickets: "Tickets", vulnerabilities: "Vulnerabilities", endpoints: "Endpoints", patch_findings: "Patch findings", patch_deployments: "Patch deployments", app_deployments: "App deployments", misconfig_findings: "Misconfiguration findings", inventory_alerts: "Inventory alerts", changes: "Changes", problems: "Problems", requests: "Requests", knowledge: "Knowledge", major_incidents: "Major incidents", sla_breaches: "SLA breaches" };
   var CRON_PRESETS = {
     "0 9 * * *": "Daily at 09:00 UTC",
     "0 9 * * 1-5": "Weekdays at 09:00 UTC",
@@ -1117,8 +1123,14 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
   /* ---- widget dialog ---- */
   function entityOptions(selected) {
+    /* The registry is tier-filtered by the server: Service
+       entities appear only with their module read permission.
+       Without a registry, offer only the untiered entities
+       rather than guessing at tiers. */
     var entities = data.registry ? data.registry.entities.map(function (e) { return e.entity; })
-      : Object.keys(ENTITY_LABEL);
+      : ["tickets", "vulnerabilities", "endpoints", "patch_findings",
+         "patch_deployments", "app_deployments", "misconfig_findings",
+         "inventory_alerts"];
     return entities.map(function (e) {
       return '<option value="' + esc(e) + '"' + (e === selected ? " selected" : "") + ">" +
         esc(ENTITY_LABEL[e] || cap(e)) + "</option>";

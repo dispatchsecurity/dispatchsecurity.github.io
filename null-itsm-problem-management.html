@@ -546,6 +546,24 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </section>
 
+      <section class="panel table-panel" id="remediation-plan" aria-labelledby="prHead">
+        <div class="panel-head">
+          <div><h3 id="prHead">Remediation plan</h3><p>Action items for the selected problem, with an owner and due date. Marking an item done records that the step was done; it does not claim the root cause is fixed and never changes the problem status.</p></div>
+        </div>
+        <div class="pr-tools" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:0 0 10px">
+          <label>Problem <select class="sel" id="prProblem" aria-label="Problem for remediation plan"></select></label>
+        </div>
+        <div id="prBody" aria-live="polite">
+          <p>Loading remediation plan.</p>
+        </div>
+        <div class="pr-tools" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0 0">
+          <label>New action item <input id="prTitle" type="text" maxlength="255" placeholder="Step to complete" /></label>
+          <label>Owner <select class="sel" id="prOwner" aria-label="Remediation item owner"></select></label>
+          <label>Due date <input id="prDue" type="date" /></label>
+          <button type="button" class="btn btn-primary btn-small" id="prAdd">Add item</button>
+        </div>
+      </section>
+
       <!-- Problems table -->
       <section class="panel table-panel" id="problems">
         <div class="panel-head">
@@ -1313,6 +1331,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-problem-remediation.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

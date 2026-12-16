@@ -424,6 +424,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </section>
 
+      <!-- ============ RECONCILIATION CANDIDATES ============ -->
+      <section class="dq" id="cmdb-reconciliation" aria-label="CMDB duplicate and reconciliation candidates">
+        <h2>Duplicate and reconciliation candidates</h2>
+        <p class="dq-copy">Computed from CMDB records and endpoints NULL already holds. Warning only: nothing here merges, links, or changes any record, no discovery runs, and no credentials are used. Confirm a match yourself, then link it in the CI editor.</p>
+        <div id="reconBody" role="status" aria-live="polite">
+          <p class="dq-state">Loading reconciliation candidates from the live backend.</p>
+        </div>
+      </section>
+
       <!-- ============ TABS ============ -->
       <div class="tabs" role="tablist" aria-label="CMDB views" id="tabs"></div>
 
@@ -1199,6 +1208,7 @@ var apiBootTries = 0;
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-cmdb-reconciliation.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>
