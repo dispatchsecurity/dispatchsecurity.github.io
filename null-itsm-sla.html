@@ -307,6 +307,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     </div>
   </section>
 
+  <section class="panel sat-panel" id="panel-sla-trend" aria-label="SLA attainment monthly trend"><header><div><p class="eyebrow">Descriptive trend</p><h2>SLA attainment monthly trend</h2></div></header><div class="body"><p class="panel-note">Recorded attainment legs by UTC due month with sample sizes. Months with no recorded legs are gaps with no percent, never 100 percent, and unevaluated legs are never met.</p><div id="slaTrendBody" role="status" aria-live="polite"><p class="sat-state">Loading SLA attainment trend…</p></div></div></section>
   <p class="page-foot">NULL ITSM: Service Level Management</p>
 </main>
 
@@ -1793,6 +1794,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-sla-attainment.js"></script>
+<script src="js/null-sla-attainment-trend.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   (function () {
