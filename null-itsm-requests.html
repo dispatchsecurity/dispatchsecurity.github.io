@@ -467,12 +467,12 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <div class="card-head"><h2>Request Volume</h2>
             <span class="legend"><span><i style="background:#4a7256"></i>Submitted</span><span><i style="background:#97ba9c"></i>Completed</span></span>
           </div>
-          <div class="chart-body"><div class="chart-empty">No request volume yet &mdash; a chart appears here once requests are recorded.</div></div>
+          <div class="chart-body" id="requestChartBody"><div class="chart-empty">Loading submitted and completed counts from the loaded records.</div></div>
         </section>
 
         <section class="card" aria-label="Requests by type">
           <div class="card-head"><h3>Requests by Type</h3></div>
-          <div class="donut-empty">No requests by type yet &mdash; the breakdown appears here once requests are recorded.</div>
+          <div class="donut-empty" id="requestTypeBody">Loading requests by type from the loaded records.</div>
         </section>
 
         <section class="card" aria-label="Quick actions">
@@ -556,6 +556,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   var reqBody=document.getElementById('reqBody');
   var emptyRow=document.getElementById('noRows');
   var requests=loadRequests();
+  var requestsCapNote=''; /* set in API mode when the loaded list hit its cap */
   function statusTag(st){
     if(st==='Resolved') return '<span class="tag ok">Resolved</span>';
     if(st==='In Progress') return '<span class="tag prog">In Progress</span>';
@@ -581,23 +582,110 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       });
     });
   }
+  /* Descriptive bars from the loaded records only: submitted by
+     created date, completed by recorded resolved time, in four
+     weekly buckets; plus requests by category. Records without a
+     usable date are counted in the note, never placed in a bucket.
+     The loaded-list cap, when hit, is disclosed in the note. */
+  function renderRequestCharts(nowMs, doneTs){
+    var chart=document.getElementById('requestChartBody');
+    var typeHost=document.getElementById('requestTypeBody');
+    function bar(label, count, maxBar, color){
+      var pct=Math.round(count/Math.max(1,maxBar)*100);
+      return '<div style="margin:4px 0;text-align:left"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>'+escHtml(label)+'</span><b>'+count+'</b></div>'+
+        '<div style="height:8px;background:#EFE9D8;margin-top:3px"><div style="height:8px;width:'+pct+'%;background:'+color+'"></div></div></div>';
+    }
+    if(chart){
+      var buckets=[
+        {label:'Last 7 days', submitted:0, completed:0},
+        {label:'8 to 14 days ago', submitted:0, completed:0},
+        {label:'15 to 21 days ago', submitted:0, completed:0},
+        {label:'22 to 30 days ago', submitted:0, completed:0}
+      ];
+      var undatedSubmitted=0, undatedCompleted=0, older=0;
+      function bucketFor(ts){
+        var ageDays=(nowMs-ts)/86400000;
+        if(ageDays<0) return -1;
+        if(ageDays<7) return 0;
+        if(ageDays<14) return 1;
+        if(ageDays<21) return 2;
+        if(ageDays<=30) return 3;
+        return -2;
+      }
+      requests.forEach(function(r){
+        if(r.submittedTs && !isNaN(r.submittedTs)){
+          var bi=bucketFor(r.submittedTs);
+          if(bi>=0) buckets[bi].submitted++; else if(bi===-2) older++;
+        } else undatedSubmitted++;
+        if(r.status==='Resolved' || r.status==='Closed'){
+          var ts=doneTs(r);
+          if(ts===null) undatedCompleted++;
+          else { var bj=bucketFor(ts); if(bj>=0) buckets[bj].completed++; }
+        }
+      });
+      var maxBar=Math.max(1, Math.max.apply(null, buckets.map(function(b){ return Math.max(b.submitted,b.completed); })));
+      var dated=buckets.reduce(function(s,b){ return s+b.submitted+b.completed; },0);
+      chart.innerHTML=(dated===0
+        ? '<div class="chart-empty">No dated submitted or completed records in the last 30 days among the '+requests.length+' loaded requests, so there is nothing to chart. That is not proof no requests were submitted or completed.</div>'
+        : '<div style="padding:8px 6px">'+buckets.map(function(b){
+            return '<div style="margin:10px 0"><div style="font-size:12.5px;font-weight:700;text-align:left">'+b.label+'</div>'+
+              bar('Submitted', b.submitted, maxBar, '#4a7256')+bar('Completed', b.completed, maxBar, '#97ba9c')+'</div>';
+          }).join('')+'</div>')+
+        '<p style="margin:0;padding:0 6px 8px;font-size:12.5px;color:var(--muted);text-align:left">From '+requests.length+' loaded requests. '+
+        undatedSubmitted+' without a usable submitted date and '+undatedCompleted+' resolved or closed without a recorded resolved time are not in the bars'+
+        (older?'; '+older+' submitted more than 30 days ago':'')+'.'+
+        (requestsCapNote?' '+escHtml(requestsCapNote):'')+'</p>';
+    }
+    if(typeHost){
+      var byCat={};
+      requests.forEach(function(r){ var c=r.cat||'Unknown category'; byCat[c]=(byCat[c]||0)+1; });
+      var cats=Object.keys(byCat).sort(function(a,b){ return byCat[b]-byCat[a] || (a<b?-1:1); });
+      if(!cats.length){
+        typeHost.innerHTML='No requests loaded, so there is no type breakdown. That covers loaded records only.';
+      } else {
+        var maxCat=Math.max.apply(null, cats.map(function(c){ return byCat[c]; }));
+        typeHost.innerHTML='<div style="padding:8px 6px">'+cats.map(function(c){
+          return bar(c, byCat[c], maxCat, '#4a7256');
+        }).join('')+'</div>'+
+        '<p style="margin:0;padding:0 6px 8px;font-size:12.5px;color:var(--muted);text-align:left">Category as recorded on each loaded request.'+
+        (requestsCapNote?' '+escHtml(requestsCapNote):'')+'</p>';
+      }
+    }
+  }
   function updateStats(){
-    var open=requests.filter(function(r){ return r.status!=='Resolved'; }).length;
+    /* Closed is not open. Resolved and Closed both count as
+       completed, using the recorded resolved time only: a Closed
+       request with no recorded resolved time is completed for the
+       open count but cannot enter the resolved window or average. */
+    var open=requests.filter(function(r){
+      return r.status==='Open' || r.status==='In Progress' || r.status==='Pending';
+    }).length; /* unknown statuses are neither open nor completed */
     var prog=requests.filter(function(r){ return r.status==='In Progress'; }).length;
     var nowMs=Date.now();
     var cutoff=nowMs-30*86400000;
+    function doneTs(r){
+      var ts = (typeof r.resolvedTs === 'number' && !isNaN(r.resolvedTs)) ? r.resolvedTs : null;
+      return ts;
+    }
     /* Missing or future timestamps are not inside the window. */
-    var res=requests.filter(function(r){ return r.status==='Resolved' && r.updatedTs && r.updatedTs>=cutoff && r.updatedTs<=nowMs; }).length;
-    var resolved=requests.filter(function(r){ return r.status==='Resolved' && r.submittedTs && r.updatedTs && r.updatedTs>=r.submittedTs; });
+    var res=requests.filter(function(r){
+      var ts=doneTs(r);
+      return (r.status==='Resolved' || r.status==='Closed') && ts!==null && ts>=cutoff && ts<=nowMs;
+    }).length;
+    var resolved=requests.filter(function(r){
+      var ts=doneTs(r);
+      return (r.status==='Resolved' || r.status==='Closed') && r.submittedTs && ts!==null && ts>=r.submittedTs && ts<=nowMs;
+    });
     var avg='\u2014';
     if(resolved.length){
-      var total=resolved.reduce(function(s,r){ return s+(r.updatedTs-r.submittedTs); },0);
+      var total=resolved.reduce(function(s,r){ return s+(doneTs(r)-r.submittedTs); },0);
       avg=(total/resolved.length/86400000).toFixed(1);
     }
     var kpiOpen=document.getElementById('kpiOpen'); if(kpiOpen) kpiOpen.textContent=open;
     var kpiProg=document.getElementById('kpiProg'); if(kpiProg) kpiProg.textContent=prog;
     var kpiRes=document.getElementById('kpiRes'); if(kpiRes) kpiRes.textContent=res;
-    var kpiAvg=document.getElementById('kpiAvg'); if(kpiAvg) kpiAvg.innerHTML=avg==='\u2014'?'&mdash;':avg+'<small> days</small>';
+    var kpiAvg=document.getElementById('kpiAvg'); if(kpiAvg) kpiAvg.innerHTML=avg==='\u2014'?'Not recorded<small> no recorded resolution times (n=0)</small>':avg+'<small> days (n='+resolved.length+')</small>';
+    renderRequestCharts(nowMs, doneTs);
     var pill=document.getElementById('reqCountPill'); if(pill) pill.textContent=requests.length;
     var head=document.getElementById('myReqCount'); if(head) head.textContent=requests.length;
     var appr=document.getElementById('approvalCount'); if(appr) appr.textContent=requests.filter(function(r){ return r.status==='Pending'; }).length;
@@ -668,16 +756,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       var dot=document.getElementById('reqModeDot'); if(dot) dot.style.background='var(--green)';
       var rows = res.tickets || [];
       if(dn){
+        requestsCapNote = res.truncated
+          ? 'Showing the first ' + res.cap.toLocaleString() + ' requests; counts and charts cover loaded requests only.'
+          : '';
         dn.textContent = res.truncated
-          ? 'Live service requests from your organization. Showing the first ' +
-            res.cap.toLocaleString() + ' requests; counts cover loaded requests only.'
+          ? 'Live service requests from your organization. ' + requestsCapNote
           : 'Live service requests from your organization. Catalog orders appear here once catalog ordering is connected.';
       }
       requests = rows.map(function(t){
         return {id: t.number, uuid: t.id, title: t.title, cat: t.category || "General",
           status: window.NULLTickets.statusLabel(t.status),
           submitted: window.NULLTickets.relTime(t.created_at), updated: window.NULLTickets.relTime(t.updated_at),
-          submittedTs: Date.parse(t.created_at), updatedTs: Date.parse(t.resolved_at || t.updated_at)};
+          submittedTs: Date.parse(t.created_at), updatedTs: Date.parse(t.updated_at), resolvedTs: t.resolved_at ? Date.parse(t.resolved_at) : null};
       });
       renderRequests();
       updateStats();

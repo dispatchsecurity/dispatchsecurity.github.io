@@ -725,14 +725,32 @@ function applyEpPermGating(){
   var ab=document.getElementById("addBtn");
   if(ab) ab.style.display = (mode!=="endpoints" || (apiMode && !(permsKnown && apiPerms["endpoints:manage"]))) ? "none" : "";
 }
-var apiEndpoints=[], apiPatchFindings=[], apiVulnFindings=[], apiDeployments=[], apiJobsByEndpoint={};
+var apiEndpoints=[], apiPatchFindings=[], apiVulnFindings=[], apiDeployments=[], apiPatchScans=[], apiJobsByEndpoint={};
+/* Per-source load state: loaded, failed, or loading, plus whether the
+   source has ever loaded. A failed or never-loaded source is Unknown,
+   never zero and never compliant. Previous records are kept on a
+   later failure and the note below labels them possibly out of date. */
+var apiSources={
+  endpoints:{state:"loading",loaded:false,label:"endpoints"},
+  patchFindings:{state:"loading",loaded:false,label:"patch findings"},
+  patchScans:{state:"loading",loaded:false,label:"patch scans"},
+  vulnFindings:{state:"loading",loaded:false,label:"vulnerability findings"},
+  deployments:{state:"loading",loaded:false,label:"patch deployments"}
+};
+function patchEvidence(){
+  return {scans:apiPatchScans,
+    findingsLoaded:apiSources.patchFindings.state==="loaded",
+    scansLoaded:apiSources.patchScans.state==="loaded"};
+}
+function patchStateOf(ep){ return window.NULLEndpoints.patchCompliance(ep, apiPatchFindings, patchEvidence()); }
+function vulnLoaded(){ return apiSources.vulnFindings.state==="loaded"; }
 var apiListDenied=false; /* true when GET /endpoints was refused (no endpoints:read) — the static demo cards must not leak device names to such a user */
 var apiByName={}, apiById={};
 var mode="endpoints";
 var MODE_META={
  endpoints:{eyebrow:"IT Operations",title:"Endpoints",sub:"Manage devices, patching, and security compliance."},
  patching:{eyebrow:"IT Operations · Patching",title:"Patching",sub:"Patch compliance across the fleet. Missing patches come from agent scan results — never invented."},
- vulnerabilities:{eyebrow:"IT Operations · Vulnerabilities",title:"Vulnerabilities",sub:"Devices with open vulnerability findings, worst first. Only verified scanner findings are shown."}
+ vulnerabilities:{eyebrow:"IT Operations · Vulnerabilities",title:"Vulnerabilities",sub:"Devices with open vulnerability findings, worst first. Findings can come from configured scanners and agent vulnerability scans."}
 };
 /* Group filter options come from the endpoints actually in the table (none yet),
    so the list starts with "All Groups" only. */
@@ -770,25 +788,30 @@ function renderKpis(){
   if(apiMode){
     var E=window.NULLEndpoints;
     var total=apiEndpoints.length;
-    var online=0, stale=0, vulnDevs=0, behind=0, crit=0;
+    var online=0, stale=0, vulnDevs=0, behind=0, patchUnknown=0, crit=0;
     apiEndpoints.forEach(function(ep){
       var lv=E.liveness(ep);
       if(lv.live) online++;
       else if(lv.stale) stale++;
-      var pc=E.patchCompliance(ep, apiPatchFindings);
-      if(!pc.compliant) behind++;
+      var pc=patchStateOf(ep);
+      if(pc.state==="missing") behind++;
+      else if(pc.state==="unknown") patchUnknown++;
       crit+=pc.critical;
       if(E.openVulnCount(ep, apiVulnFindings)>0) vulnDevs++;
     });
+    /* A source that has never loaded shows Unknown, not zero. */
+    var epVal=function(v){ return apiSources.endpoints.loaded ? v : "Unknown"; };
+    var vulnVal=apiSources.vulnFindings.loaded ? vulnDevs : "Unknown";
+    var critVal=apiSources.patchFindings.loaded ? crit : "Unknown";
     document.getElementById("kpis").innerHTML=
-     '<div class="kpi"><p class="eyebrow" style="margin:0">Total Endpoints</p><p class="val">'+total+'</p></div>'+
-     '<div class="kpi"><p class="eyebrow" style="margin:0">Online</p><p class="val">'+online+'</p></div>'+
-     '<div class="kpi"><p class="eyebrow" style="margin:0">Stale / Offline</p><p class="val">'+stale+'</p></div>'+
-     '<div class="kpi"><p class="eyebrow" style="margin:0">Open Vulnerabilities</p><p class="val">'+vulnDevs+'</p></div>'+
-     '<div class="kpi"><p class="eyebrow" style="margin:0">Critical Patches Missing</p><p class="val">'+crit+'</p></div>';
-    var tc=document.getElementById("tabCountEndpoints"); if(tc) tc.textContent="("+total+")";
-    var tp=document.getElementById("tabCountPatching"); if(tp) tp.textContent="("+behind+" behind)";
-    var tv=document.getElementById("tabCountVulns"); if(tv) tv.textContent="("+vulnDevs+")";
+     '<div class="kpi"><p class="eyebrow" style="margin:0">Total Endpoints</p><p class="val">'+epVal(total)+'</p></div>'+
+     '<div class="kpi"><p class="eyebrow" style="margin:0">Online</p><p class="val">'+epVal(online)+'</p></div>'+
+     '<div class="kpi"><p class="eyebrow" style="margin:0">Stale / Offline</p><p class="val">'+epVal(stale)+'</p></div>'+
+     '<div class="kpi"><p class="eyebrow" style="margin:0">Endpoints With Open Vulnerabilities</p><p class="val">'+vulnVal+'</p></div>'+
+     '<div class="kpi"><p class="eyebrow" style="margin:0">Critical Patches Missing</p><p class="val">'+critVal+'</p></div>';
+    var tc=document.getElementById("tabCountEndpoints"); if(tc) tc.textContent="("+epVal(total)+")";
+    var tp=document.getElementById("tabCountPatching"); if(tp) tp.textContent="("+behind+" behind"+(patchUnknown?", "+patchUnknown+" unknown":"")+")";
+    var tv=document.getElementById("tabCountVulns"); if(tv) tv.textContent="("+vulnVal+")";
     rebuildGroups();
     renderAlerts();
     return;
@@ -801,7 +824,7 @@ function renderKpis(){
    '<div class="kpi"><p class="eyebrow" style="margin:0">Total Endpoints</p><p class="val">'+total+'</p></div>'+
    '<div class="kpi"><p class="eyebrow" style="margin:0">Online</p><p class="val">'+online+'</p></div>'+
    '<div class="kpi"><p class="eyebrow" style="margin:0">Offline</p><p class="val">'+(total-online)+'</p></div>'+
-   '<div class="kpi"><p class="eyebrow" style="margin:0">Open Vulnerabilities</p><p class="val">'+vuln+'</p></div>';
+   '<div class="kpi"><p class="eyebrow" style="margin:0">Endpoints With Open Vulnerabilities</p><p class="val">'+vuln+'</p></div>';
   var tc2=document.getElementById("tabCountEndpoints"); if(tc2) tc2.textContent="("+total+")";
   var tp2=document.getElementById("tabCountPatching"); if(tp2) tp2.textContent="("+behind+" behind)";
   var tv2=document.getElementById("tabCountVulns"); if(tv2) tv2.textContent="("+vuln+")";
@@ -848,10 +871,14 @@ function filteredApi(){
   var st=document.getElementById("fStatus").value, os=document.getElementById("fOs").value, gr=document.getElementById("fGroup").value;
   var rows=apiEndpoints.filter(function(ep){
     var lv=E.liveness(ep);
-    var pc=E.patchCompliance(ep, apiPatchFindings);
+    var pc=patchStateOf(ep);
     var ov=E.openVulnCount(ep, apiVulnFindings);
+    /* Patching view keeps missing and unknown; only proven compliant
+       endpoints leave it. Vulnerabilities view filters only when the
+       findings source loaded; otherwise every endpoint stays, with
+       an Unknown count, rather than an empty compliant-looking list. */
     if(mode==="patching" && pc.compliant) return false;
-    if(mode==="vulnerabilities" && ov===0) return false;
+    if(mode==="vulnerabilities" && vulnLoaded() && ov===0) return false;
     if(st){
       var key = lv.live ? "online" : (lv.stale ? "stale" : "enrolled");
       if(st!==key) return false;
@@ -909,8 +936,8 @@ function renderTable(){
       ? "No endpoints match the current search or filters. Clear them to see the whole fleet table."
       : endpoints.length===0
         ? "No endpoints in the fleet table yet. Your enrolled devices are shown above; add more with the Add Endpoint button."
-        : mode==="patching" ? "Every endpoint in this view is patch compliant."
-        : mode==="vulnerabilities" ? "No endpoints with open vulnerabilities in this view."
+        : mode==="patching" ? "No demo endpoints in this view are marked patch behind."
+        : mode==="vulnerabilities" ? "No demo endpoints with open vulnerabilities in this view."
         : "No endpoints match these filters.";
     area.innerHTML='<div class="empty">'+msg+'</div>'; return;
   }
@@ -953,10 +980,14 @@ function renderTableApi(){
       document.getElementById("fGroup").value);
     var msg = filtering
       ? "No endpoints match the current search or filters. Clear them to see every enrolled endpoint."
-      : apiEndpoints.length===0
+      : !apiSources.endpoints.loaded
+        ? "Endpoints could not be loaded, so the fleet is unknown. This does not mean no endpoints are enrolled."
+        : apiEndpoints.length===0
         ? "No endpoints are enrolled yet. Enroll a device to see it here."
-        : mode==="patching" ? "Every enrolled endpoint is patch compliant: no open missing-patch findings."
-        : mode==="vulnerabilities" ? "No enrolled endpoints with open vulnerability findings."
+        : mode==="patching" ? "Every enrolled endpoint with scan evidence is patch compliant, and none are unknown: no open missing-patch findings and no endpoint without a scan recorded."
+        : mode==="vulnerabilities" ? (vulnLoaded()
+            ? "No enrolled endpoints with open vulnerability findings in the loaded records."
+            : "Vulnerability findings could not be loaded, so open vulnerabilities are unknown.")
         : "No endpoints match these filters.";
     area.innerHTML=bulkBar+'<div class="empty">'+msg+'</div>'; return;
   }
@@ -972,7 +1003,7 @@ function renderTableApi(){
       h+='<tr class="grouprow"><td colspan="15">'+esc(g)+'</td></tr>';
       lastGroup=g;
     }
-    var lv=E.liveness(ep), pc=E.patchCompliance(ep, apiPatchFindings), ov=E.openVulnCount(ep, apiVulnFindings);
+    var lv=E.liveness(ep), pc=patchStateOf(ep), ov=E.openVulnCount(ep, apiVulnFindings);
     var checked=selectedIds[ep.id]?" checked":"";
     h+='<tr tabindex="0" data-device="'+esc(apiName(ep))+'" data-device-id="'+esc(ep.id)+'" data-checkin="'+esc(lv.detail)+'">'+
     '<td><input type="checkbox" class="rowSel" data-id="'+esc(ep.id)+'" aria-label="Select '+esc(apiName(ep))+'" style="width:16px;height:16px"'+checked+' /></td>'+
@@ -986,8 +1017,8 @@ function renderTableApi(){
     '<td class="nowrap">'+esc(draftGroupName(ep)||"—")+'</td>'+
     '<td class="nowrap">'+esc(E.agentStatus(ep))+'</td>'+
     '<td>'+(lv.live?'<span class="status-compliant">● Online</span>':(lv.stale?'<span class="status-vulnerable">● Stale</span>':'<span class="dim">● '+esc(lv.label)+'</span>'))+'</td>'+
-    '<td class="nowrap">'+(pc.compliant?'<span class="status-compliant">Compliant</span>':'<span class="status-vulnerable">'+pc.open+' missing'+(pc.critical?' · '+pc.critical+' critical':'')+'</span>')+'</td>'+
-    '<td>'+ov+'</td>'+
+    '<td class="nowrap">'+(pc.state==="compliant"?'<span class="status-compliant">Compliant</span>':pc.state==="missing"?'<span class="status-vulnerable">'+esc(pc.label)+'</span>':'<span class="dim">'+esc(pc.label)+'</span>')+'</td>'+
+    '<td>'+(vulnLoaded()?ov:'<span class="dim">Unknown</span>')+'</td>'+
     '<td class="nowrap dim">'+esc(lv.detail)+'</td>'+
     '<td class="nowrap"><a class="rowaction" href="null-itsm-endpoint-detail.html?id='+encodeURIComponent(ep.id)+'">Open</a></td></tr>';
   });
@@ -1028,10 +1059,10 @@ function exportCsv(selectedOnly){
   var rows = selectedOnly ? apiEndpoints.filter(function(ep){ return selectedIds[ep.id]; }) : filteredApi();
   if(rows.length===0){ showApiToast("Nothing to export — no endpoints in the current selection."); return; }
   E.downloadCsv("null-endpoints.csv",
-    ["Device","Hostname","Type","OS","IP","Agent","Status","Patch open","Patch critical","Open vulns","Last seen"],
+    ["Device","Hostname","Type","OS","IP","Agent","Status","Patch state","Patch open","Patch critical","Open vulns","Last seen"],
     rows.map(function(ep){
-      var lv=E.liveness(ep), pc=E.patchCompliance(ep, apiPatchFindings);
-      return [apiName(ep), ep.hostname, apiType(ep), apiOs(ep), ep.ip_address||"", E.agentStatus(ep), lv.label, pc.open, pc.critical, E.openVulnCount(ep, apiVulnFindings), ep.last_seen_at||""];
+      var lv=E.liveness(ep), pc=patchStateOf(ep);
+      return [apiName(ep), ep.hostname, apiType(ep), apiOs(ep), ep.ip_address||"", E.agentStatus(ep), lv.label, pc.label, pc.open, pc.critical, vulnLoaded()?E.openVulnCount(ep, apiVulnFindings):"Unknown", ep.last_seen_at||""];
     }));
   showApiToast("Exported "+rows.length+" endpoint"+(rows.length===1?"":"s")+" to CSV.");
 }
@@ -1243,29 +1274,40 @@ function refreshApiData(){
   var seq = ++endpointsSeq;
   markStale("tableArea", true);
   apiListDenied=false;
-  var failed = 0;
+  var failed = [];
   var listError = null;
-  function keep(p){ return p.catch(function(){ failed++; return null; }); }
+  function keep(key, p){
+    return p.then(function(rows){
+      apiSources[key].state="loaded"; apiSources[key].loaded=true;
+      return rows;
+    }).catch(function(){ apiSources[key].state="failed"; failed.push(key); return null; });
+  }
   Promise.all([
-    E.listEndpoints().catch(function(err){
+    E.listEndpoints().then(function(rows){
+      apiSources.endpoints.state="loaded"; apiSources.endpoints.loaded=true;
+      return rows;
+    }).catch(function(err){
       /* Only a 403 is a permission denial. A 500 or network failure
          must not be presented as one. */
       if (err && err.status === 403) apiListDenied = true;
       else listError = E.errMessage(err);
-      failed++; return null;
+      apiSources.endpoints.state="failed"; failed.push("endpoints"); return null;
     }),
-    keep(E.listPatchFindings()),
-    keep(E.listVulnFindings()),
-    keep(E.listPatchDeployments())
+    keep("patchFindings", E.listPatchFindings()),
+    keep("vulnFindings", E.listVulnFindings()),
+    keep("deployments", E.listPatchDeployments()),
+    keep("patchScans", E.listPatchScans())
   ]).then(function(res){
     if(seq !== endpointsSeq) return;
     /* A failed source keeps its previous records, labeled stale,
-       instead of silently becoming an empty list. */
+       instead of silently becoming an empty list. Its state stays
+       failed, so patch and vulnerability figures read Unknown. */
     if(res[0]) apiEndpoints=res[0];
     if(res[1]) apiPatchFindings=res[1];
     if(res[2]) apiVulnFindings=res[2];
     if(res[3]) apiDeployments=res[3];
-    markStale("tableArea", failed ? "stale" : false);
+    if(res[4]) apiPatchScans=res[4];
+    markStale("tableArea", failed.length ? "stale" : false);
     apiByName={}; apiById={};
     apiEndpoints.forEach(function(ep){
       apiById[ep.id]=ep;
@@ -1281,9 +1323,9 @@ function refreshApiData(){
     if(osOpts.indexOf(cur)>-1) osSel.value=cur;
     var note=document.getElementById("apiNote");
     if(note){
-      var trunc=[E.truncationText(apiEndpoints,"endpoints"),E.truncationText(apiPatchFindings,"patch findings"),E.truncationText(apiVulnFindings,"vulnerability findings"),E.truncationText(apiDeployments,"patch deployments")].filter(Boolean);
-      note.textContent=(failed
-        ? "Some live data could not be loaded"+(listError?": "+listError:"")+". Figures below may be out of date."
+      var trunc=[E.truncationText(apiEndpoints,"endpoints"),E.truncationText(apiPatchFindings,"patch findings"),E.truncationText(apiPatchScans,"patch scans"),E.truncationText(apiVulnFindings,"vulnerability findings"),E.truncationText(apiDeployments,"patch deployments")].filter(Boolean);
+      note.textContent=(failed.length
+        ? "Could not load: "+failed.map(function(k){ return apiSources[k].label; }).join(", ")+(listError?". "+listError:"")+". Figures for a failed source are unknown or may be out of date, never zero or compliant."
         : "Live data from the NULL backend")+(trunc.length?" "+trunc.join(" "):"");
       note.hidden=false;
     }

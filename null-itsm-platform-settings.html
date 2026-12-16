@@ -410,9 +410,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         
         <div class="eyebrow">Administration</div>
         <h1 class="title">Platform Settings</h1>
-        <p class="subtitle">Configure NULL to fit your organization.</p>
+        <p class="subtitle">Open the real settings surfaces. Areas without one are labelled unavailable, not shown as current configuration.</p>
         <div class="head-meta">
-          <span class="pill">Settings apply in this session only</span>
+          <span class="pill">Areas without a settings surface say so</span>
           <span class="pill">NULL ITSM · V1.0</span>
         </div>
       </section>
@@ -439,32 +439,32 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <h3>Email Mailboxes</h3><p>Gmail mailboxes by role — Support, Notifications, Ticket Intake.</p><span class="go">Open →</span>
         </button>
 
-        <button class="s-card" data-area="Service Catalog" data-target="panel-sla">
+        <button class="s-card" data-area="Service Catalog" data-href="null-itsm-service-catalog.html">
           <span class="s-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></svg></span>
           <h3>Service Catalog</h3><p>Build and publish service offerings.</p><span class="go">Open →</span>
         </button>
 
-        <button class="s-card" data-area="SLA &amp; Policies" data-target="panel-sla">
+        <button class="s-card" data-area="SLA &amp; Policies" data-href="null-itsm-sla.html">
           <span class="s-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg></span>
-          <h3>SLA &amp; Policies</h3><p>Define service levels and business rules.</p><span class="go">Open →</span>
+          <h3>SLA &amp; Policies</h3><p>Open the SLA page for policies, calendars, and targets.</p><span class="go">Open →</span>
         </button>
 
-        <button class="s-card" data-area="Integrations" data-target="panel-notifications">
+        <button class="s-card" data-area="Integrations" data-target="panel-integrations">
           <span class="s-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5a3.5 3.5 0 0 1 5-3.1l2 2a3.54 3.54 0 0 1-2 6l-1.2-.5"/><path d="M15 16.5a3.5 3.5 0 0 1-5 3.1l-2-2a3.54 3.54 0 0 1 2-6l1.2.5"/></svg></span>
-          <h3>Integrations</h3><p>Connect with directory, email, and security tools.</p><span class="go">Open →</span>
+          <h3>Integrations</h3><p>No integrations settings surface yet. Email mailboxes are below.</p><span class="go">Open →</span>
         </button>
 
         <button class="s-card" data-area="Notifications" data-target="panel-notifications">
           <span class="s-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.2 5.4 2 6.5H4c.8-1.1 2-2.5 2-6.5Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg></span>
-          <h3>Notifications</h3><p>Configure alerts and system communications.</p><span class="go">Open →</span>
+          <h3>Notifications</h3><p>No notification settings surface yet. Current settings are not shown here.</p><span class="go">Open →</span>
         </button>
 
-        <button class="s-card" data-area="Customization" data-target="panel-notifications">
+        <button class="s-card" data-area="Customization" data-target="panel-customization">
           <span class="s-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></span>
-          <h3>Customization</h3><p>Branding, fields, and interface settings.</p><span class="go">Open →</span>
+          <h3>Customization</h3><p>No customization settings surface yet.</p><span class="go">Open →</span>
         </button>
 
-        <button class="s-card" data-area="Workflows" data-target="panel-sla">
+        <button class="s-card" data-area="Workflows" data-href="null-itsm-workflows.html">
           <span class="s-ico"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6" height="6" rx="1.4"/><rect x="14.5" y="14.5" width="6" height="6" rx="1.4"/><path d="M9.5 6.5H15a2 2 0 0 1 2 2v6M14.5 17.5H9a2 2 0 0 1-2-2v-6"/></svg></span>
           <h3>Workflows</h3><p>Automate tickets, changes, and approvals.</p><span class="go">Open →</span>
         </button>
@@ -480,28 +480,23 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <!-- Detail panels -->
       <div class="panels">
         <section class="panel" id="panel-sla">
-          <div class="panel-head"><div><h3>SLA &amp; Policies</h3><p>Response and resolution targets by priority. Changes here apply in this session only and are not saved.</p></div><span class="badge">SLA</span></div>
-          <div class="table-wrap">
-          <table aria-label="SLA targets">
-            <thead><tr><th scope="col">Priority</th><th scope="col">First response</th><th scope="col">Resolution</th><th scope="col">Business hours</th></tr></thead>
-            <tbody>
-              <tr><td><span class="tag p1">P1 · Critical</span></td><td><select class="sel" data-sla="P1 response" aria-label="P1 response target"><option>15 min</option><option selected>30 min</option><option>1 hr</option></select></td><td><select class="sel" data-sla="P1 resolution" aria-label="P1 resolution target"><option>2 hrs</option><option selected>4 hrs</option><option>8 hrs</option></select></td><td>24 × 7</td></tr>
-              <tr><td><span class="tag p2">P2 · High</span></td><td><select class="sel" data-sla="P2 response" aria-label="P2 response target"><option>30 min</option><option selected>1 hr</option><option>2 hrs</option></select></td><td><select class="sel" data-sla="P2 resolution" aria-label="P2 resolution target"><option>4 hrs</option><option selected>8 hrs</option><option>1 day</option></select></td><td>24 × 7</td></tr>
-              <tr><td><b>P3 · Medium</b></td><td><select class="sel" data-sla="P3 response" aria-label="P3 response target"><option>2 hrs</option><option selected>4 hrs</option><option>8 hrs</option></select></td><td><select class="sel" data-sla="P3 resolution" aria-label="P3 resolution target"><option>1 day</option><option selected>2 days</option><option>3 days</option></select></td><td>Mon–Fri · 8–5</td></tr>
-              <tr><td><b>P4 · Low</b></td><td><select class="sel" data-sla="P4 response" aria-label="P4 response target"><option>4 hrs</option><option selected>8 hrs</option><option>1 day</option></select></td><td><select class="sel" data-sla="P4 resolution" aria-label="P4 resolution target"><option>3 days</option><option selected>5 days</option></select></td><td>Mon–Fri · 8–5</td></tr>
-            </tbody>
-          </table>
-          </div>
+          <div class="panel-head"><div><h3>SLA &amp; Policies</h3><p>SLA policies, business-hour calendars, and targets live on the SLA page. No SLA targets are shown or edited here, so nothing on this page can be mistaken for current configuration.</p></div><span class="badge">SLA</span></div>
+          <p style="margin:0 18px 16px"><a class="btn-ghost" href="null-itsm-sla.html">Open SLA &amp; Policies</a></p>
         </section>
 
         <section class="panel" id="panel-notifications">
-          <div class="panel-head"><div><h3>Notifications</h3><p>Alerts and system communications for this workspace.</p></div><span class="badge">Alerts</span></div>
-          <div class="toggle-row"><div class="txt"><b>SLA breach warning</b><span>Email assignee and group lead before a target is missed.</span></div><label class="switch"><input type="checkbox" checked data-toggle="SLA breach warning" aria-label="SLA breach warning"><span class="track"></span></label></div>
-          <div class="toggle-row"><div class="txt"><b>New ticket assigned</b><span>Notify the assignee when a ticket is assigned to them.</span></div><label class="switch"><input type="checkbox" checked data-toggle="New ticket assigned" aria-label="New ticket assigned"><span class="track"></span></label></div>
-          <div class="toggle-row"><div class="txt"><b>Change approval requested</b><span>Notify CAB members when a change needs approval.</span></div><label class="switch"><input type="checkbox" checked data-toggle="Change approval requested" aria-label="Change approval requested"><span class="track"></span></label></div>
-          <div class="toggle-row"><div class="txt"><b>Weekly operations digest</b><span>A Monday summary of volume, SLA, and patch compliance.</span></div><label class="switch"><input type="checkbox" data-toggle="Weekly operations digest" aria-label="Weekly operations digest"><span class="track"></span></label></div>
+          <div class="panel-head"><div><h3>Notifications</h3><p>There is no notification settings surface yet, so current notification configuration is not shown here and nothing here can change it. No digest or alert toggle is offered on this page.</p></div><span class="badge">Alerts</span></div>
         </section>
-<section class="panel" id="panel-mailboxes">
+
+        <section class="panel" id="panel-integrations">
+          <div class="panel-head"><div><h3>Integrations</h3><p>There is no integrations settings surface on this page. Email mailbox connections are managed in the Email Mailboxes panel below; directory and security-tool connections are not configured here.</p></div><span class="badge">Integrations</span></div>
+        </section>
+
+        <section class="panel" id="panel-customization">
+          <div class="panel-head"><div><h3>Customization</h3><p>There is no customization settings surface yet. Branding, custom fields, and interface settings cannot be changed here, and no current values are shown.</p></div><span class="badge">Customization</span></div>
+        </section>
+
+        <section class="panel" id="panel-mailboxes">
           <div class="panel-head"><div><h3>Email Mailboxes</h3><p>Inbound and outbound mail by role. Connection is granted in Google — no passwords or tokens are stored in this page.</p></div><span class="badge">Email</span></div>
           <div class="table-wrap">
           <table aria-label="Mailbox roles">
@@ -516,18 +511,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       </div>
 
       <section class="panel full" id="panel-users">
-        <div class="panel-head"><div><h3>Users &amp; Roles</h3><p>Who can administer NULL, work tickets, and approve changes.</p></div><span class="badge">Access</span></div>
-        <div class="table-wrap">
-        <table aria-label="Roles">
-          <thead><tr><th scope="col">Role</th><th scope="col">Scope</th><th scope="col">Permissions</th><th scope="col">Status</th></tr></thead>
-          <tbody>
-            <tr><td><b>Administrator</b></td><td>Platform-wide</td><td>Full configuration, users, integrations</td><td><span class="tag ok">Active</span></td></tr>
-            <tr><td><b>IT Operations</b></td><td>Endpoints · Patching · CMDB</td><td>Create, assign, resolve</td><td><span class="tag ok">Active</span></td></tr>
-            <tr><td><b>Service Desk</b></td><td>Tickets · Requests · Knowledge</td><td>Create, assign, resolve</td><td><span class="tag ok">Active</span></td></tr>
-            <tr><td><b>Auditor</b></td><td>Reports · Audit &amp; Logs</td><td>Read-only</td><td><span class="tag ok">Active</span></td></tr>
-          </tbody>
-        </table>
-        </div>
+        <div class="panel-head"><div><h3>Users &amp; Roles</h3><p>Current users and roles are managed on the Organization Users page. No role list is shown here, so nothing on this page can be mistaken for your current roles or who holds them.</p></div><span class="badge">Access</span></div>
+        <p style="margin:0 18px 16px"><a class="btn-ghost" href="null-itsm-organization-users.html">Open Users &amp; Roles</a></p>
       </section>
 
       <section class="panel full audit" id="panel-audit">
@@ -578,6 +563,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     card.addEventListener('click',function(){
       if(card.getAttribute('data-area')==='Users & Roles'){ window.location.href='null-itsm-organization-users.html'; return; }
       if(card.getAttribute('data-area')==='Assignment Groups'){ window.location.href='null-itsm-assignment-groups.html'; return; }
+      var href=card.getAttribute('data-href');
+      if(href){ window.location.href=href; return; }
       cards.forEach(function(c){c.classList.remove('selected')});
       card.classList.add('selected');
       var target=document.getElementById(card.getAttribute('data-target'));
@@ -605,20 +592,6 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     applyCardFilter(ev.detail && ev.detail.query ? String(ev.detail.query) : '');
   });
 
-  // Toggles + SLA selects: in-session only, reflected in audit log
-  document.querySelectorAll('[data-toggle]').forEach(function(inp){
-    inp.addEventListener('change',function(){
-      var label=inp.getAttribute('data-toggle');
-      show(label+(inp.checked?' turned on':' turned off')+' in this session only. Nothing was saved.');
-      logEvent((inp.checked?'Enabled ':'Disabled ')+label+' (session only)','Notifications');
-    });
-  });
-  document.querySelectorAll('[data-sla]').forEach(function(sel){
-    sel.addEventListener('change',function(){
-      show(sel.getAttribute('data-sla')+' set to '+sel.value+' in this session only. Nothing was saved.');
-      logEvent('Set '+sel.getAttribute('data-sla')+' to '+sel.value+' (session only)','SLA & Policies');
-    });
-  });
   // User chip: show signed-in name from session + toggle profile menu (sign-out is wired by js/auth.js via [data-sign-out])
   (function(){
     

@@ -434,13 +434,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <div class="demo-note" id="vulnDemoNote">Loading vulnerability data…</div>
 
       <section class="kpi-grid" aria-label="Vulnerability totals">
-        <button type="button" class="kpi-card" data-sev="All" aria-label="Filter findings by Total Vulnerabilities"><span class="kpi-lbl">Total Vulnerabilities</span><span class="kpi-row"><span class="kpi-num" id="kpiTotal">0</span></span></button><button type="button" class="kpi-card" data-sev="Critical" aria-label="Filter findings by Critical"><span class="kpi-lbl">Critical</span><span class="kpi-row"><span class="kpi-num" id="kpiCrit">0</span></span></button><button type="button" class="kpi-card" data-sev="High" aria-label="Filter findings by High"><span class="kpi-lbl">High</span><span class="kpi-row"><span class="kpi-num" id="kpiHigh">0</span></span></button><button type="button" class="kpi-card" data-sev="Medium" aria-label="Filter findings by Medium"><span class="kpi-lbl">Medium</span><span class="kpi-row"><span class="kpi-num" id="kpiMed">0</span></span></button><button type="button" class="kpi-card" data-sev="Low" aria-label="Filter findings by Low"><span class="kpi-lbl">Low</span><span class="kpi-row"><span class="kpi-num" id="kpiLow">0</span></span></button><div class="kpi-card static"><span class="kpi-lbl">Remediation Rate</span><span class="kpi-row"><span class="kpi-num" id="kpiRemediation">—</span></span></div>
+        <button type="button" class="kpi-card" data-sev="All" aria-label="Filter findings by Total Vulnerabilities"><span class="kpi-lbl">Total Vulnerabilities</span><span class="kpi-row"><span class="kpi-num" id="kpiTotal">0</span></span></button><button type="button" class="kpi-card" data-sev="Critical" aria-label="Filter findings by Critical"><span class="kpi-lbl">Critical</span><span class="kpi-row"><span class="kpi-num" id="kpiCrit">0</span></span></button><button type="button" class="kpi-card" data-sev="High" aria-label="Filter findings by High"><span class="kpi-lbl">High</span><span class="kpi-row"><span class="kpi-num" id="kpiHigh">0</span></span></button><button type="button" class="kpi-card" data-sev="Medium" aria-label="Filter findings by Medium"><span class="kpi-lbl">Medium</span><span class="kpi-row"><span class="kpi-num" id="kpiMed">0</span></span></button><button type="button" class="kpi-card" data-sev="Low" aria-label="Filter findings by Low"><span class="kpi-lbl">Low</span><span class="kpi-row"><span class="kpi-num" id="kpiLow">0</span></span></button><div class="kpi-card static"><span class="kpi-lbl">Remediation Rate (of findings excluding false positives and accepted risk)</span><span class="kpi-row"><span class="kpi-num" id="kpiRemediation">Not recorded</span></span></div>
       </section>
 
       <div class="montage-grid">
-        <section class="panel" aria-label="Vulnerability trend">
-          <div class="panel-head"><div><h2>Vulnerability Trend</h2><p>Last 30 Days &middot; open findings</p></div><span class="badge">30 days</span></div>
-          <div class="chart-pad"><p style="margin:0;padding:18px 4px;font-size:13px;color:var(--muted)">No trend data yet — no findings recorded in the last 30 days.</p></div>
+        <section class="panel" aria-label="Current open findings by severity">
+          <div class="panel-head"><div><h2>Current Open Findings by Severity</h2><p>Open findings right now, plus how many were first seen in the last 30 days. This is not a trend over time.</p></div><span class="badge">Current</span></div>
+          <div class="chart-pad"><p style="margin:0;padding:18px 4px;font-size:13px;color:var(--muted)">Loading current open findings.</p></div>
         </section>
 
         <section class="panel" aria-label="Vulnerabilities by severity">
@@ -499,10 +499,10 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <div class="empty-row" id="emptyState">No findings recorded yet.</div>
 
       <section class="panel full">
-        <div class="panel-head"><div><h3>Recently closed</h3><p>Mitigated and patched findings.</p></div><span class="badge">Closed</span></div>
+        <div class="panel-head"><div><h3>Recently closed</h3><p>Remediated and verified findings, newest resolved or verified date first. A remediated finding with no recorded date says so and sorts last.</p></div><span class="badge">Closed</span></div>
         <div class="table-wrap" style="overflow-x:auto">
         <table aria-label="Recently closed findings">
-          <thead><tr><th scope="col">CVE ID</th><th scope="col">Title</th><th scope="col">Severity</th><th scope="col">CVSS</th><th scope="col">EPSS score</th><th scope="col">EPSS %</th><th scope="col">Affected endpoints</th><th scope="col">Status</th><th scope="col">Age</th></tr></thead>
+          <thead><tr><th scope="col">CVE ID</th><th scope="col">Title</th><th scope="col">Severity</th><th scope="col">CVSS</th><th scope="col">EPSS score</th><th scope="col">EPSS %</th><th scope="col">Affected endpoints</th><th scope="col">Status</th><th scope="col">Resolved / verified</th></tr></thead>
           <tbody>
             <tr><td colspan="9" style="color:var(--muted)">No closed findings yet.</td></tr>
           </tbody>
@@ -554,6 +554,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div class="panel-head"><div><h3>Exposure Age</h3><p>Open KEV findings by vendor and product, and missing-patch age from stored dates. Unattributed findings group under unknown; a missing release date counts as unknown date, never as age zero.</p></div></div>
         <div id="exposureAgeBody" role="status" aria-live="polite" style="padding:0 18px 14px">
           <p>Loading exposure age from the live backend.</p>
+        </div>
+      </section>
+
+      <!-- Encryption and USB detection posture (night-audit candidate 2) -->
+      <section class="panel full" id="encryptionPostureSection" aria-label="Encryption and USB detection posture">
+        <div class="panel-head"><div><h3>Encryption and USB Posture</h3><p>Detection only. NULL enables no encryption, manages no keys, and restricts no USB devices. Unknown, unverifiable, and never-scanned endpoints are never counted as passing.</p></div></div>
+        <div id="encryptionPostureBody" role="status" aria-live="polite" style="padding:0 18px 14px">
+          <p>Loading encryption and USB posture.</p>
         </div>
       </section>
 
@@ -805,6 +813,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-exposure-age.js"></script>
+<script src="js/null-encryption-posture.js"></script>
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
@@ -880,7 +889,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 })();
 </script><script>
 /* ==== Vulnerabilities console — API mode (demo keeps the empty states) ==== */
-/* Only verified scanner findings are ever shown. A finding's title,
+/* Findings come from configured scanners, manual imports, and agent
+   vulnerability scans; none is called verified unless its status is.
+   A finding's title,
    CVSS and remediation guidance come from the backend CVE catalog
    attached to the finding — never invented here. With no engine
    configured, scans fail honestly ("no engine configured") and the
@@ -929,7 +940,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   }
   function sevRank(s){ return {critical:0, high:1, medium:2, low:3}[String(s||'').toLowerCase()] ?? 9; }
   function openFindings(){ return findings.filter(function(f){ return f.status==='open'||f.status==='in_progress'; }); }
-  function closedFindings(){ return findings.filter(function(f){ return f.status==='remediated'||f.status==='verified'||f.status==='closed'; }); }
+  function closedFindings(){ return findings.filter(function(f){ return f.status==='remediated'||f.status==='verified'; }); }
+  function closedTime(f){ var ts=Date.parse(f.verified_at||f.resolved_at||''); return isNaN(ts)?null:ts; }
 
   function renderKpis(){
     var open = openFindings();
@@ -940,9 +952,11 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     set('kpiHigh', String(sevCount('high')));
     set('kpiMed', String(sevCount('medium')));
     set('kpiLow', String(sevCount('low')));
-    var total = findings.length;
+    /* Denominator excludes false positives and accepted risk: those
+       were never remediation work. The KPI label states this. */
+    var total = findings.filter(function(f){ return f.status!=='false_positive' && f.status!=='accepted_risk'; }).length;
     var done = closedFindings().length;
-    set('kpiRemediation', total===0 ? '—' : Math.round(done/total*100)+'%');
+    set('kpiRemediation', total===0 ? 'Not recorded' : Math.round(done/total*100)+'% ('+done+' of '+total+')');
     var pill = document.getElementById('openFindingsPill');
     if (pill) pill.textContent = open.length+' open findings';
     document.querySelectorAll('.filter-btn').forEach(function(b){
@@ -953,7 +967,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if (note){
       note.hidden = false;
       if (engines.length===0 && findings.length===0) note.innerHTML = '<b>No scan engines are configured and no findings are recorded.</b> Add a manual engine below to import results, configure a Greenbone engine, or run an agent vulnerability scan from an endpoint.'; else if (engines.length===0) note.innerHTML = '<b>No scan engines are configured.</b> The findings below came from another source, such as agent vulnerability scans. Add a manual engine below to import results, or configure a Greenbone engine.';
-      else note.innerHTML = '<b>Live data from the NULL backend.</b> '+engines.length+' scan engine'+(engines.length===1?'':'s')+' configured. Only verified scanner findings are shown.';
+      else note.innerHTML = '<b>Live data from the NULL backend.</b> '+engines.length+' scan engine'+(engines.length===1?'':'s')+' configured. Findings can come from configured scanners, manual imports, and agent vulnerability scans.';
       var trunc = (window.NULLEndpoints && window.NULLEndpoints.truncationText)
         ? [E.truncationText(findings,'vulnerability findings'), E.truncationText(endpoints,'endpoints'),
            E.truncationText(scans,'vulnerability scans'), E.truncationText(engines,'scan engines'),
@@ -980,8 +994,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         return !isNaN(ts) && ts>=monthAgo && ts<=nowMs;
       }).length;
       trend.innerHTML = open.length===0
-        ? '<p style="margin:0;padding:18px 4px;font-size:13px;color:var(--muted)">No trend data yet — no findings recorded in the last 30 days.</p>'
-        : '<div style="padding:12px 4px"><p style="margin:0 0 8px;font-size:13px">'+recent+' finding'+(recent===1?'':'s')+' first seen in the last 30 days · '+open.length+' open now.</p>'+
+        ? '<p style="margin:0;padding:18px 4px;font-size:13px;color:var(--muted)">No open findings right now. '+recent+' finding'+(recent===1?' was':'s were')+' first seen in the last 30 days, including any since closed.</p>'
+        : '<div style="padding:12px 4px"><p style="margin:0 0 8px;font-size:13px">Current severity of open findings. '+recent+' finding'+(recent===1?'':'s')+' first seen in the last 30 days · '+open.length+' open now.</p>'+
           barRow('Critical', open.filter(function(f){ return String(f.severity).toLowerCase()==='critical'; }).length, open.length, '#B94E32')+
           barRow('High', open.filter(function(f){ return String(f.severity).toLowerCase()==='high'; }).length, open.length, '#C07A2A')+
           barRow('Medium', open.filter(function(f){ return String(f.severity).toLowerCase()==='medium'; }).length, open.length, '#8A7B52')+
@@ -1062,15 +1076,23 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       b.addEventListener('click', function(){ openFinding(b.getAttribute('data-open')); });
     });
     // Closed findings table
-    var closed = closedFindings();
+    var closed = closedFindings().slice().sort(function(a,b){
+      var ta=closedTime(a), tb=closedTime(b);
+      if(ta===null && tb===null) return 0;
+      if(ta===null) return 1;
+      if(tb===null) return -1;
+      return tb-ta;
+    });
     var tables = document.querySelectorAll('table[aria-label="Recently closed findings"] tbody');
     if (tables.length){
       tables[0].innerHTML = closed.length===0
-        ? '<tr><td colspan="9" style="color:var(--muted)">No closed findings yet.</td></tr>'
+        ? '<tr><td colspan="9" style="color:var(--muted)">No remediated or verified findings yet.</td></tr>'
         : closed.map(function(f){
             var cat=f.catalog||{};
             var ep=f.endpoint_id?epById[f.endpoint_id]:null;
-            return '<tr><td class="mono">'+esc(f.cve_id)+'</td><td>'+esc(cat.description?String(cat.description).split('.')[0]:'—')+'</td><td>'+esc(f.severity||'—')+'</td><td>'+esc(cat.cvss_score!=null?String(cat.cvss_score):'—')+'</td><td>'+esc(fmtEpss(cat.epss_score))+'</td><td>'+esc(fmtEpssPct(cat.epss_percentile))+'</td><td>'+(ep?esc(apiName(ep)):'—')+'</td><td>'+esc(f.status)+'</td><td class="nowrap">'+esc(E.relTime(f.first_seen_at))+'</td></tr>';
+            var when=closedTime(f);
+            var whenLabel=when===null ? 'Date not recorded' : E.fmtDateTime(f.verified_at||f.resolved_at);
+            return '<tr><td class="mono">'+esc(f.cve_id)+'</td><td>'+esc(cat.description?String(cat.description).split('.')[0]:'—')+'</td><td>'+esc(f.severity||'—')+'</td><td>'+esc(cat.cvss_score!=null?String(cat.cvss_score):'—')+'</td><td>'+esc(fmtEpss(cat.epss_score))+'</td><td>'+esc(fmtEpssPct(cat.epss_percentile))+'</td><td>'+(ep?esc(apiName(ep)):'—')+'</td><td>'+esc(f.status)+'</td><td class="nowrap">'+esc(whenLabel)+'</td></tr>';
           }).join('');
     }
     var badge = document.querySelector('.panel.full .badge');

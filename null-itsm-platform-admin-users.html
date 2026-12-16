@@ -685,14 +685,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     { id:"platform:audit:read",          label:"Read platform audit logs" },
     { id:"platform:support:read",        label:"View support access grants" },
     { id:"platform:support:manage",      label:"Request, approve, and revoke support access grants" },
-    { id:"platform:security:read",       label:"View platform security posture" },
-    { id:"platform:security:manage",     label:"Manage platform security settings" },
+    { id:"platform:security:read",       label:"View platform security posture (reserved: not yet available, no backend)" },
+    { id:"platform:security:manage",     label:"Manage platform security settings (reserved: not yet available, no backend)" },
     { id:"platform:billing:read",        label:"View billing and subscriptions" },
     { id:"platform:billing:manage",      label:"Manage billing and subscriptions" },
-    { id:"platform:subscriptions:read",  label:"View subscription plans and status" },
+    { id:"platform:subscriptions:read",  label:"View subscription plans and status (reserved: not yet available, no backend)" },
     { id:"platform:subscriptions:manage",label:"Manage subscriptions and entitlements" },
-    { id:"platform:settings:manage",     label:"Manage platform settings" },
-    { id:"platform:health:read",         label:"View platform health and tenant health" },
+    { id:"platform:settings:manage",     label:"Manage platform settings (reserved: not yet available, no backend)" },
+    { id:"platform:health:read",         label:"View platform health and tenant health (reserved: not yet available, no backend)" },
     { id:"platform:ops:read",            label:"View operations monitoring and alerts" },
     { id:"platform:ops:manage",          label:"Manage operations alert rules" }
   ];
@@ -710,7 +710,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     { name:"Platform Super Admin", desc:"Full platform administration; only role managing platform roles / the Super Admin boundary.", scope:"Platform-wide", access:"Full Access", perms:ALL_PERMS.slice() },
     { name:"Platform Administrator", desc:"Manage platform users and tenants; assign non-Super-Admin platform roles.", scope:"Platform-wide", access:"Privileged", perms:ALL_PERMS.filter(function(id){ return id !== "platform:roles:manage"; }) },
     { name:"Platform Support", desc:"Support customer tenants via explicit, time-boxed, audited access grants.", scope:"Tenants \u00b7 Support", access:"Privileged", perms:["platform:tenants:read","platform:users:read","platform:support:read","platform:support:manage","platform:audit:read","platform:health:read","platform:ops:read"] },
-    { name:"Security Administrator", desc:"Platform security posture, monitoring, and audit.", scope:"Security \u00b7 Audit", access:"Privileged", perms:["platform:security:read","platform:security:manage","platform:audit:read","platform:tenants:read","platform:health:read","platform:ops:read","platform:ops:manage"] },
+    { name:"Security Administrator", desc:"Platform security and audit. The security posture and health codes are reserved: not yet available, no backend.", scope:"Security \u00b7 Audit", access:"Privileged", perms:["platform:security:read","platform:security:manage","platform:audit:read","platform:tenants:read","platform:health:read","platform:ops:read","platform:ops:manage"] },
     { name:"Billing Administrator", desc:"Billing, subscriptions, and usage metering.", scope:"Billing \u00b7 Tenants", access:"Privileged", perms:["platform:billing:read","platform:billing:manage","platform:subscriptions:read","platform:subscriptions:manage","platform:tenants:read"] },
     { name:"Platform Auditor", desc:"Read-only platform audit and reporting.", scope:"Audit Logs \u00b7 Reports", access:"Read-Only", perms:READ_PERMS.slice() }
   ];

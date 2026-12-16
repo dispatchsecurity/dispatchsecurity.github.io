@@ -543,7 +543,8 @@ function syncNav(){
 /* Each screen carries a status banner: "Live data" where the backend
    actually has the data, "Not available" with the reason where it does
    not. Nothing is faked. Computer Rename is the one screen that writes
-   back (PATCH /endpoints/{id}); the rest are read-only views of the
+   back, and it edits only the NULL record (PATCH /endpoints/{id}),
+   never the device hostname; the rest are read-only views of the
    latest agent inventory. Serial numbers are never rendered. */
 var SM_DEVICE = (new URLSearchParams(location.search)).get("device") || "";
 var SM_SCREEN = (new URLSearchParams(location.search)).get("screen") || "task-manager";
@@ -558,7 +559,7 @@ var DEMO_DEVICES = {
 var SCREENS=[
  {slug:"task-manager", label:"Task Manager", kind:"none", why:"The agent does not report running processes yet, so there is no process list to show."},
  {slug:"task-scheduler", label:"Task Scheduler", kind:"none", why:"The agent does not report scheduled tasks."},
- {slug:"computer-rename", label:"Computer Rename", kind:"real", why:"Rename writes back to the backend (PATCH /endpoints/{id}) and is audited."},
+ {slug:"computer-rename", label:"Computer Rename", kind:"real", why:"Record only: this edits the NULL endpoint record (PATCH /endpoints/{id}, audited). It does not rename the computer itself; no agent hostname job exists, so the device keeps its current hostname until changed on the device."},
  {slug:"services", label:"Services", kind:"data", why:"From the latest agent inventory, when the agent reported services."},
  {slug:"command-prompt", label:"Command Prompt", kind:"none", why:"The backend defines no remote-shell job type, so there is no safe way to run a command on the device from here."},
  {slug:"powershell", label:"PowerShell", kind:"none", why:"The backend defines no remote-shell job type, so there is no safe way to run a command on the device from here."},
@@ -651,13 +652,13 @@ function renderScreen(){
     return;
   }
   if(def.slug==="computer-rename"){
-    ban.innerHTML=banner("ok","<b>Live action.</b> "+esc(def.why));
+    ban.innerHTML=banner("warn","<b>Record-only rename.</b> "+esc(def.why));
     var can=!!smPerms["endpoints:modify"];
     host.innerHTML='<div class="epanel"><form id="renameForm">'+
       '<label class="flabel"><span class="eyebrow">Display name</span><input class="field" id="rnDisplay" value="'+esc(apiName(smEp))+'" /></label>'+
-      '<label class="flabel"><span class="eyebrow">Hostname</span><input class="field" id="rnHost" value="'+esc(smEp.hostname)+'" /></label>'+
+      '<label class="flabel"><span class="eyebrow">Hostname on the NULL record</span><input class="field" id="rnHost" value="'+esc(smEp.hostname)+'" /></label>'+
       '<p class="err" id="rnErr" role="alert" style="display:none"></p>'+
-      '<div class="formfoot"><button type="submit" class="btn-primary"'+(can?"":" disabled")+'>Save new name</button>'+(can?"":'<span class="dim">You need the endpoints:modify permission to rename.</span>')+'</div></form></div>';
+      '<div class="formfoot"><button type="submit" class="btn-primary"'+(can?"":" disabled")+'>Save record name</button>'+(can?"":'<span class="dim">You need the endpoints:modify permission to rename.</span>')+'</div></form></div>';
     document.getElementById("renameForm").addEventListener("submit",function(ev){
       ev.preventDefault();
       var dn=document.getElementById("rnDisplay").value.trim();
@@ -667,7 +668,7 @@ function renderScreen(){
         window.NULLEndpoints.updateEndpoint(smEp.id,{display_name:dn, hostname:hn}).then(function(ep){
         smEp=ep;
         renderIdentity();
-        ban.innerHTML=banner("ok","<b>Renamed.</b> The endpoint is now <b>"+esc(apiName(ep))+"</b> ("+esc(ep.hostname)+"). The change is audited.");
+        ban.innerHTML=banner("ok","<b>Record updated.</b> The NULL record now reads <b>"+esc(apiName(ep))+"</b> ("+esc(ep.hostname)+"), and the change is audited. The computer itself was not renamed.");
       }).catch(function(err){
         var er2=document.getElementById("rnErr"); er2.textContent=window.NULLEndpoints.errMessage(err); er2.style.display="block";
       }));

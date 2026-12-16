@@ -619,17 +619,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
               <option value="Trial">Trial</option>
               <option value="Suspended">Suspended</option>
             </select>
-            <select class="sel" id="healthFilter" aria-label="Filter by health">
-              <option value="All" selected>All health</option>
-              <option value="Operational">Operational</option>
-              <option value="Degraded">Degraded</option>
+            <select class="sel" id="healthFilter" aria-label="Filter by usage limit state">
+              <option value="All" selected>All usage states</option>
+              <option value="Within limits">Within limits</option>
+              <option value="Over limit">Over limit</option>
+              <option value="Unknown">Unknown</option>
             </select>
             <div class="table-actions"><button class="btn-primary" type="button" id="provisionBtn" hidden>Provision organization</button></div>
           </div>
         </div>
         <div class="table-wrap">
         <table aria-label="Tenants">
-          <thead><tr><th scope="col">Organization</th><th scope="col" id="thContact">Primary Contact</th><th scope="col">Plan / Subscription</th><th scope="col">Seats</th><th scope="col" id="thHealth">Health</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Action</th></tr></thead>
+          <thead><tr><th scope="col">Organization</th><th scope="col" id="thContact">Primary Contact</th><th scope="col">Plan / Subscription</th><th scope="col">Seats</th><th scope="col" id="thHealth">Usage limit state</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Action</th></tr></thead>
           <tbody id="tenantBody">
             <tr class="empty-row" id="noRows" style="display:none"><td colspan="8">No tenants match that filter &mdash; try a different status or clear the search.</td></tr>
           </tbody>
@@ -807,7 +808,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   var nextBtn=document.getElementById('nextPage');
 
   var ST_TAG={"Active":"ok", "Trial":"trial", "Suspended":"susp"};
-  var H_TAG={"Operational":"ok", "Degraded":"degraded"};
+  var H_TAG={"Within limits":"ok", "Over limit":"degraded", "Unknown":"degraded"};
 
   function filtered(){
     /* One visible term only: the shell search mirrors into this
@@ -833,15 +834,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var start=(page-1)*PER_PAGE;
     var slice=list.slice(start, start+PER_PAGE);
     var html=slice.map(function(x){
-      var pct=(x.seatsLimit!=null&&x.seatsLimit>0)?Math.round(x.seatsUsed/x.seatsLimit*100):0;
-      var seatsLabel=(x.seatsLimit==null)?(x.seatsUsed+' · unlimited'):(x.seatsUsed+' / '+x.seatsLimit);
+      var pct=(x.seatsUsed!=null&&x.seatsLimit!=null&&x.seatsLimit>0)?Math.round(x.seatsUsed/x.seatsLimit*100):0;
+      var seatsLabel=(x.seatsUsed==null)?'Unknown':(x.seatsLimit==null)?(x.seatsUsed+' · unlimited'):(x.seatsUsed+' / '+x.seatsLimit);
       var hot=pct>=80?" hot":"";
       return '<tr data-row tabindex="0" data-id="'+escHtml(x.id)+'">'
         +'<td><b>'+escHtml(x.name)+'</b>'+(x.current?' <span class="badge">Current organization</span>':'')+'</td>'
         +'<td>'+escHtml(x.contact)+'<span class="sub-line mono">'+escHtml(x.email)+'</span></td>'
         +'<td>'+escHtml(x.plan)+'</td>'
         +'<td><span class="seat-cell"><span>'+seatsLabel+'</span><span class="usage"><i class="'+hot.trim()+'" style="width:'+pct+'%"></i></span></span></td>'
-        +'<td><span class="tag '+(H_TAG[x.health]||"ok")+'">'+escHtml(x.health)+'</span></td>'
+        +'<td><span class="tag '+(H_TAG[x.health]||"degraded")+'">'+escHtml(x.health||"Unknown")+'</span></td>'
         +'<td><span class="tag '+(ST_TAG[x.status]||"ok")+'">'+escHtml(x.status)+'</span></td>'
         +'<td>'+escHtml(x.created)+'</td>'
         +'<td><button class="row-btn" type="button" data-view="'+escHtml(x.id)+'">View</button></td>'
@@ -857,7 +858,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         : "No tenants match that search or filter. Try a different status or clear the search.";
     }
     if(pageInfo) pageInfo.textContent="Page "+page+" of "+pages+" · "+list.length+" of "+tenants.length+" tenants"+
-      (apiDirectoryTruncated ? " loaded (first "+tenants.length+" of "+apiDirectoryTotal+" matching; status and health filters cover the loaded tenants only)" : "")+
+      (apiDirectoryTruncated ? " loaded (first "+tenants.length+" of "+apiDirectoryTotal+" matching; status and usage-state filters cover the loaded tenants only)" : "")+
       (apiOverview && apiOverview.truncated ? " Usage overview covers the first "+apiOverview.length+" of "+apiOverview.totalCount+" tenants; plan, status, and KPI breakdowns cover the loaded tenants only." : "");
     if(prevBtn) prevBtn.disabled=page<=1;
     if(nextBtn) nextBtn.disabled=page>=pages;
@@ -887,13 +888,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   function fillModal(x){
     document.getElementById('modalName').textContent=x.name;
     document.getElementById('modalSub').textContent=x.plan+" plan · "+x.status+" · since "+x.created;
-    var pct=x.seatsLimit>0?Math.round(x.seatsUsed/x.seatsLimit*100):0;
+    var pct=(x.seatsUsed!=null&&x.seatsLimit>0)?Math.round(x.seatsUsed/x.seatsLimit*100):0;
+    var seatsText=(x.seatsUsed==null)?'Unknown (usage not loaded)':(x.seatsLimit==null?(x.seatsUsed+' · unlimited'):(x.seatsUsed+' of '+x.seatsLimit+' ('+pct+'%)'));
     document.getElementById('modalDetails').innerHTML=
       '<dt>Primary contact</dt><dd>'+escHtml(x.contact)+'</dd>'
       +'<dt>Contact email</dt><dd class="mono">'+escHtml(x.email)+'</dd>'
       +'<dt>Plan / Subscription</dt><dd>'+escHtml(x.plan)+'</dd>'
-      +'<dt>Seats</dt><dd>'+x.seatsUsed+' of '+x.seatsLimit+' ('+pct+'%)</dd>'
-      +'<dt>Health</dt><dd>'+escHtml(x.health)+'</dd>'
+      +'<dt>Seats</dt><dd>'+escHtml(seatsText)+'</dd>'
+      +'<dt>Usage limit state</dt><dd>'+escHtml(x.health||"Unknown")+'</dd>'
       +'<dt>Status</dt><dd>'+escHtml(x.status)+'</dd>'
       +'<dt>Created</dt><dd>'+escHtml(x.created)+'</dd>'
       +'<dt>Tenant ID</dt><dd class="mono">'+escHtml(x.id)+'</dd>';
@@ -1051,20 +1053,25 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     return T.fmtDate(iso);
   }
   function mapApiTenant(t, u){
+    /* Missing usage overview row: seats, plan, and limit state are
+       unknown. They never default to zero seats, no plan, or a
+       healthy state. A present overview with no plan is the only
+       "No plan" case. */
     var status = !t.is_active ? 'Suspended' : ((u && u.subscription_status === 'trialing') ? 'Trial' : 'Active');
-    var seatsUsed = u ? (u.usage.seats || 0) : 0;
-    var seatsLimit = u ? u.limits.seats : null; /* null = unlimited */
+    var seatsUsed = u ? (u.usage.seats || 0) : null;
+    var seatsLimit = u ? u.limits.seats : null; /* null with usage = unlimited */
     var overAny = false;
     if(u && u.over_limit){ Object.keys(u.over_limit).forEach(function(k){ if(u.over_limit[k]) overAny = true; }); }
     return {
       id: t.id, name: t.name,
-      contact: seatsUsed + (seatsUsed === 1 ? ' user' : ' users'),
+      contact: u ? (seatsUsed + (seatsUsed === 1 ? ' user' : ' users')) : 'Users unknown',
       email: t.slug,
-      plan: u && u.plan ? planName(u.plan) : 'No plan',
+      plan: !u ? 'Plan unknown' : (u.plan ? planName(u.plan) : 'No plan'),
       planSlug: u ? u.plan : null,
       subStatus: u ? u.subscription_status : null,
+      usageKnown: !!u,
       seatsUsed: seatsUsed, seatsLimit: seatsLimit,
-      health: overAny ? 'Degraded' : 'Operational',
+      health: !u ? 'Unknown' : (overAny ? 'Over limit' : 'Within limits'),
       status: status,
       created: apiFmtDate(t.created_at),
       _api: true
@@ -1274,7 +1281,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   /* Detail modal, API mode: health + usage + audit from the backend. */
   function fillApiModalDetails(x, h){
     var sub = h.subscription || {};
-    var planLabel = sub.plan ? (planName(sub.plan) + ' · ' + (sub.status || 'unknown')) : 'No plan';
+    var planLabel = sub.plan ? (planName(sub.plan) + ' · ' + (sub.status || 'unknown')) : (h.subscription ? 'No plan' : 'Plan unknown');
     if(sub.trial_ends_at) planLabel += ' · trial ends ' + T.fmtDate(sub.trial_ends_at);
     var statusLabel = h.is_active ? (x.status || 'Active') : 'Suspended';
     var rows = [
@@ -1328,7 +1335,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   function openApiTenant(x){
     currentId = x.id;
     document.getElementById('modalName').textContent = x.name;
-    var planLabel = x.planSlug ? (x.plan + ' plan') : 'No plan';
+    var planLabel = x.planSlug ? (x.plan + ' plan') : (x.usageKnown ? 'No plan' : 'Plan unknown');
     document.getElementById('modalSub').textContent = planLabel + ' · ' + x.status + ' · since ' + x.created;
     document.getElementById('modalDetails').innerHTML = '<dt>Status</dt><dd>Loading tenant details…</dd>';
     var usageEl = document.getElementById('modalUsage');
@@ -1344,7 +1351,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(x.planSlug) sel.value = x.planSlug;
     document.getElementById('planNote').textContent = x.subStatus
       ? ('Current subscription: ' + x.subStatus + '.')
-      : 'No subscription on record.';
+      : (x.usageKnown ? 'No subscription on record.' : 'Subscription state unknown: the usage overview did not include this tenant.');
     disarmApiModal();
     var susp = document.getElementById('suspendBtn');
     var res = document.getElementById('resumeBtn');

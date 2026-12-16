@@ -614,7 +614,7 @@ function renderIdentity(){
   if(detailPerms["endpoints:scan"]) btns.push('<button type="button" class="btn-primary" id="actPatchScan">Patch Scan</button>');
   if(detailPerms["endpoints:scan"]) btns.push('<button type="button" class="btn-ghost" id="actAssetScan">Asset Scan</button>');
   if(detailPerms["endpoints:scan"]) btns.push('<button type="button" class="btn-ghost" id="actDiagnostics">Run Diagnostics</button>');
-  btns.push('<a class="btn-ghost" href="null-itsm-system-manager.html?device='+encodeURIComponent(detailEp.id)+'&screen=computer-rename">Rename</a>');
+  btns.push('<a class="btn-ghost" href="null-itsm-system-manager.html?device='+encodeURIComponent(detailEp.id)+'&screen=computer-rename">Rename record</a>');
   btns.push('<a class="btn-ghost" href="null-itsm-system-manager.html?device='+encodeURIComponent(detailEp.id)+'">System Manager</a>');
   if(detailPerms["endpoints:manage"]) btns.push('<button type="button" class="btn-ghost" id="actRevoke" style="color:#B94E32">Revoke Enrollment</button>');
   acts.innerHTML=btns.join("");
@@ -715,7 +715,7 @@ function renderDetailBody(){
     var pc=detailPatch.filter(function(f){ return String(f.endpoint_id)===String(detailEp.id); });
     var truncSec=[E.truncationText(detailVuln,"vulnerability findings"),E.truncationText(detailPatch,"patch findings")].filter(Boolean);
     var h=(truncSec.length?'<p class="dim">'+truncSec.map(esc).join(' ')+' Findings for this endpoint are filtered from those loaded records, so older findings may not appear.</p>':'')+'<div class="epanel"><h2 style="margin-top:0">Vulnerability findings ('+ov.length+' open or in progress)</h2>';
-    if(ov.length===0) h+='<p class="dim">No open vulnerability findings for this endpoint. Only verified scanner findings are ever shown here.</p>';
+    if(ov.length===0) h+='<p class="dim">No open vulnerability findings are loaded for this endpoint. Findings can come from configured scanners and agent vulnerability scans; an empty list does not prove this endpoint was scanned.</p>';
     else h+='<div class="tablewrap"><table class="itsm"><thead><tr><th scope="col">CVE</th><th scope="col">Severity</th><th scope="col">Status</th><th scope="col">First seen</th><th scope="col"></th></tr></thead><tbody>'+
       ov.map(function(f){
         return '<tr><td class="mono">'+esc(f.cve_id)+'</td><td>'+esc(f.severity)+'</td><td>'+esc(f.status)+'</td><td class="nowrap dim">'+esc(E.fmtDateTime(f.first_seen_at))+'</td><td><a href="null-itsm-vulnerabilities.html?finding='+encodeURIComponent(f.id)+'">Open</a></td></tr>';

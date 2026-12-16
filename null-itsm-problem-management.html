@@ -496,8 +496,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <div class="card-head"><h2>Problems Opened vs Resolved</h2>
             <span class="legend"><span><i style="background:#4a7256"></i>Opened</span><span><i style="background:#97ba9c"></i>Resolved</span></span>
           </div>
-          <div class="chart-body">
-            <p style="padding:32px 18px;color:var(--muted);font-size:13px;text-align:center;margin:0">No trend data yet &mdash; opened and resolved problems will chart here once records exist.</p>
+          <div class="chart-body" id="problemChartBody">
+            <p style="padding:32px 18px;color:var(--muted);font-size:13px;text-align:center;margin:0">Loading opened and resolved counts from the loaded records.</p>
           </div>
         </section>
 
@@ -683,19 +683,92 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var known = apiMode ? apiKnownErrors : demoKnownList();
     var nowMs = Date.now();
     var cutoff = nowMs - 30*86400000;
+    /* Resolved time comes from resolved_at only. updated_at is a
+       last-edit time, not a resolution time, so it is never used. */
+    function resolvedTs(p){
+      var raw = p._raw || {};
+      var ts = Date.parse(raw.resolved_at || p.resolved_at || "");
+      return isNaN(ts) ? null : ts;
+    }
+    function createdTs(p){
+      var raw = p._raw || {};
+      var ts = Date.parse(p.created || raw.created_at || "");
+      return isNaN(ts) ? null : ts;
+    }
     var resolved = problems.filter(function(p){
       if(p.status!=="Resolved" && p.status!=="Closed") return false;
-      var raw = p._raw || {};
-      var ts = Date.parse(raw.resolved_at || raw.updated_at || "");
+      var ts = resolvedTs(p);
       /* Missing or future timestamps are not inside the window. */
-      return !isNaN(ts) && ts >= cutoff && ts <= nowMs;
+      return ts !== null && ts >= cutoff && ts <= nowMs;
+    });
+    var timed = problems.filter(function(p){
+      if(p.status!=="Resolved" && p.status!=="Closed") return false;
+      var c = createdTs(p), r = resolvedTs(p);
+      return c !== null && r !== null && r >= c && r <= nowMs;
     });
     setText('openPill', open.length + (open.length===1 ? ' open problem' : ' open problems'));
     setText('probHead', 'Problems (' + problems.length + ')');
     setText('keHead', 'Known Errors (' + known.length + ')');
     setText('kpiOpen', String(open.length));
     setText('kpiKnown', String(known.length));
-    setText('kpiAvg', '\u2014');  /* no resolution-time data is recorded */
+    var avgEl = document.getElementById('kpiAvg');
+    if(avgEl){
+      if(timed.length){
+        var avgDays = timed.reduce(function(s,p){ return s + (resolvedTs(p) - createdTs(p)); }, 0) / timed.length / 86400000;
+        avgEl.innerHTML = avgDays.toFixed(1) + '<small> days (n=' + timed.length + ')</small>';
+      } else {
+        avgEl.innerHTML = 'Not recorded<small> no recorded resolution times (n=0)</small>';
+      }
+    }
+    /* Descriptive bars from the loaded records: opened by created
+       date and resolved by resolved_at, in four weekly buckets.
+       Records without a usable date are counted in the note, never
+       placed in a bucket. */
+    var chart = document.getElementById('problemChartBody');
+    if(chart){
+      var buckets = [
+        {label:'Last 7 days', opened:0, resolved:0},
+        {label:'8 to 14 days ago', opened:0, resolved:0},
+        {label:'15 to 21 days ago', opened:0, resolved:0},
+        {label:'22 to 30 days ago', opened:0, resolved:0}
+      ];
+      var undatedOpened = 0, undatedResolved = 0, older = 0;
+      function bucketFor(ts){
+        var ageDays = (nowMs - ts) / 86400000;
+        if(ageDays < 0) return -1;
+        if(ageDays < 7) return 0;
+        if(ageDays < 14) return 1;
+        if(ageDays < 21) return 2;
+        if(ageDays <= 30) return 3;
+        return -2;
+      }
+      problems.forEach(function(p){
+        var c = createdTs(p);
+        if(c === null) undatedOpened++;
+        else { var bi = bucketFor(c); if(bi >= 0) buckets[bi].opened++; else if(bi === -2) older++; }
+        if(p.status === "Resolved" || p.status === "Closed"){
+          var r = resolvedTs(p);
+          if(r === null) undatedResolved++;
+          else { var bj = bucketFor(r); if(bj >= 0) buckets[bj].resolved++; }
+        }
+      });
+      var maxBar = Math.max(1, Math.max.apply(null, buckets.map(function(b){ return Math.max(b.opened, b.resolved); })));
+      function bar(label, count, color){
+        var pct = Math.round(count / maxBar * 100);
+        return '<div style="margin:4px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>' + label + '</span><b>' + count + '</b></div>' +
+          '<div style="height:8px;background:#EFE9D8;margin-top:3px"><div style="height:8px;width:' + pct + '%;background:' + color + '"></div></div></div>';
+      }
+      var dated = buckets.reduce(function(s,b){ return s + b.opened + b.resolved; }, 0);
+      chart.innerHTML = (dated === 0
+        ? '<p style="padding:18px;color:var(--muted);font-size:13px;text-align:center;margin:0">No dated opened or resolved records in the last 30 days among the ' + problems.length + ' loaded problems, so there is nothing to chart. That is not proof no problems were opened or resolved.</p>'
+        : '<div style="padding:8px 6px">' + buckets.map(function(b){
+            return '<div style="margin:10px 0"><div style="font-size:12.5px;font-weight:700">' + b.label + '</div>' +
+              bar('Opened', b.opened, '#4a7256') + bar('Resolved', b.resolved, '#97ba9c') + '</div>';
+          }).join('') + '</div>') +
+        '<p style="margin:0;padding:0 6px 8px;font-size:12.5px;color:var(--muted)">From ' + problems.length + ' loaded problems. ' +
+        undatedOpened + ' without a usable created date and ' + undatedResolved + ' resolved or closed without a recorded resolved_at are not in the bars' +
+        (older ? '; ' + older + ' opened more than 30 days ago' : '') + '.</p>';
+    }
     setText('kpiResolved', String(resolved.length));
     /* donut: open problems by priority */
     var C = 402.1, counts = { Critical:0, High:0, Medium:0, Low:0 };
