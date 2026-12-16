@@ -533,6 +533,10 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
       <section class="dex-panel" id="dexTrend" aria-label="DEX utilization trend"><h2>Utilization trend</h2><p class="dex-copy">Daily coverage and attention share over retained heartbeat samples. Gap days are unknown, never zero, and no experience score is computed.</p><div id="dexTrendBody" role="status" aria-live="polite"><p class="dex-state">Loading utilization trend…</p></div></section>
 
+      <section class="dexa-panel" id="dexAttention" aria-label="DEX attention endpoint list"><h2>DEX Attention</h2><p class="dexa-copy">Endpoints whose latest recorded sample crosses the descriptive thresholds (CPU or memory at or above 85 percent, disk at or above 90 percent, battery discharging at or below 20 percent). Stale samples are labelled, no sample means unknown, and no experience score is computed.</p><div id="dexAttentionBody" role="status" aria-live="polite"><p class="dexa-state">Loading DEX attention list…</p></div></section>
+
+      <section class="eth-panel" id="enrollmentTokenHygiene" aria-label="Enrollment token hygiene summary"><h2>Enrollment Token Hygiene</h2><p class="eth-copy">Enrollment token counts by state and expiry bucket, with active token ages. Token values and hashes are never shown, and nothing is revoked or rotated here.</p><div id="enrollmentTokenHygieneBody" role="status" aria-live="polite"><p class="eth-state">Loading enrollment token hygiene summary…</p></div></section>
+
       <section class="bd-panel" id="browserInventory" aria-label="Browser inventory">
         <h2>Browser Inventory</h2>
         <p class="bd-copy">Known browsers detected in the latest software inventory each agent collected, with the version exactly as collected. This is inventory only: NULL does not restrict browsers, manage extensions, or filter web traffic, and no enforcement is claimed. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having no browsers.</p>
@@ -1805,6 +1809,8 @@ var epBootTries = 0;
 <script src="js/null-endpoint-staleness.js"></script>
 
 <script src="js/null-dex-trend.js"></script>
+<script src="js/null-dex-attention.js"></script>
+<script src="js/null-enrollment-token-hygiene.js"></script>
     <script src="js/null-shell.js"></script>
 <script>
   /* Endpoints shell render (see shell-contract.md section 6).

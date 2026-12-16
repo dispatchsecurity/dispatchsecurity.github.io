@@ -486,6 +486,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </div>
 
+      <section class="coq-panel" id="cmdbOrphanQueue" aria-label="CMDB orphan and unlinked CI queue"><h2>Orphan and Unlinked CIs</h2><p class="coq-copy">Configuration items with no recorded relationships and no endpoint or asset link, oldest first. Warning only: nothing is merged, linked, changed, or deleted.</p><div id="cmdbOrphanQueueBody" role="status" aria-live="polite"><p class="coq-state">Loading CMDB orphan queue…</p></div></section>
+
       <section class="imp-panel" id="cmdbImpact" aria-label="CMDB dependency impact preview"><h2>Dependency impact preview</h2><p class="imp-copy">Recorded relationship traversal in both directions. Direction plus recorded type is the whole claim: no outage or impact is inferred, and nothing changes.</p><div id="cmdbImpactBody" role="status" aria-live="polite"><p class="imp-state">Loading impact preview…</p></div></section>
 
       <footer class="foot-note">
@@ -1214,6 +1216,7 @@ var apiBootTries = 0;
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-cmdb-reconciliation.js"></script>
+<script src="js/null-cmdb-orphan-queue.js"></script>
 
 <script src="js/null-cmdb-impact.js"></script>
     <script src="js/null-shell.js"></script>
