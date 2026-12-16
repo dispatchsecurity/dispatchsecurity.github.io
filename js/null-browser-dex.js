@@ -14,8 +14,12 @@
    heartbeat. A sample older than 90 minutes is labelled stale with
    its age and is never presented as live. No sample means unknown,
    never zero. There is no experience score; attention thresholds
-   (CPU and memory 85 percent, disk 90 percent) are descriptive
-   defaults. Battery and application performance are not collected.
+   (CPU and memory 85 percent, disk 90 percent, battery discharging
+   at or below 20 percent) are descriptive defaults. Battery rides
+   the same sample: no battery reported by the platform is shown as
+   "No battery", never 0 percent, and health only when the platform
+   reported full-charge and design capacity. Application
+   performance is not collected.
 
    Demo, signed-out, and backend-down modes show no sample rows.
    Reads need endpoints:read; a 403 is surfaced in place with retry.
@@ -79,6 +83,16 @@
     return (Math.round(Number(v) * 10) / 10) + '%';
   }
 
+  function batteryText(sample) {
+    if (!sample) return 'Unknown';
+    if (sample.battery_present === false) return 'No battery';
+    if (sample.battery_present !== true || sample.battery_percent === null ||
+        sample.battery_percent === undefined) return 'Not measured';
+    var text = pct(sample.battery_percent);
+    if (sample.battery_state) text += ' (' + sample.battery_state.replace('_', ' ') + ')';
+    return text;
+  }
+
   function ageText(sample) {
     if (!sample) return 'No sample reported';
     var when = E.fmtDateTime(sample.sampled_at) + ' (' + E.relTime(sample.sampled_at) + ')';
@@ -89,7 +103,7 @@
 
   function attentionText(sample) {
     if (!sample || !sample.attention || !sample.attention.length) return '';
-    var labels = { cpu: 'CPU', memory: 'Memory', disk: 'Disk' };
+    var labels = { cpu: 'CPU', memory: 'Memory', disk: 'Disk', battery_low: 'Battery low' };
     return ' <span class="bd-badge">Attention: ' +
       sample.attention.map(function (a) { return labels[a] || a; }).join(', ') + '</span>';
   }
@@ -164,6 +178,7 @@
       '<td>' + E.esc(sample ? pct(sample.memory_percent) : 'Unknown') + '</td>' +
       '<td>' + E.esc(sample ? pct(sample.disk_percent) : 'Unknown') +
       (sample && sample.disk_mount_point ? ' (' + E.esc(sample.disk_mount_point) + ')' : '') + '</td>' +
+      '<td>' + E.esc(batteryText(sample)) + '</td>' +
       '<td>' + E.esc(ageText(sample)) + '</td></tr>';
   }
 
@@ -175,7 +190,7 @@
       E.esc(s.endpoints_fresh) + ' fresh, ' + E.esc(s.endpoints_stale) + ' stale, ' +
       E.esc(s.endpoints_unknown) + ' unknown of ' + E.esc(s.endpoints_total) +
       ' endpoints. ' + E.esc(s.endpoints_attention_fresh) +
-      ' fresh endpoints are at or above an attention threshold (CPU or memory 85%, disk 90%). ' +
+      ' fresh endpoints are at or above an attention threshold (CPU or memory 85%, disk 90%, battery discharging at or below 20%). ' +
       'Unknown means no sample was reported, never zero utilization.</p>';
     if (!data.items || !data.items.length) {
       host.innerHTML = summary +
@@ -189,7 +204,7 @@
       '<div class="tablewrap"><table class="bd-table"><thead><tr>' +
       '<th scope="col">Endpoint</th><th scope="col">Sample state</th>' +
       '<th scope="col">CPU</th><th scope="col">Memory</th><th scope="col">Fullest disk</th>' +
-      '<th scope="col">Sample age</th></tr></thead><tbody>' +
+      '<th scope="col">Battery</th><th scope="col">Sample age</th></tr></thead><tbody>' +
       data.items.map(dexRow).join('') + '</tbody></table></div>';
   }
 
@@ -236,7 +251,8 @@
         '<td>' + E.esc(row.stale ? 'Stale' : 'Fresh') + '</td>' +
         '<td>' + E.esc(pct(row.cpu_percent)) + '</td>' +
         '<td>' + E.esc(pct(row.memory_percent)) + '</td>' +
-        '<td>' + E.esc(pct(row.disk_percent)) + '</td></tr>';
+        '<td>' + E.esc(pct(row.disk_percent)) + '</td>' +
+        '<td>' + E.esc(batteryText(row)) + '</td></tr>';
     }).join('');
     host.innerHTML =
       '<p class="bd-summary">' + E.esc(ageText(sample)) + attentionText(sample) +
@@ -244,6 +260,14 @@
       ', memory ' + E.esc(pct(sample.memory_percent)) +
       ', fullest disk ' + E.esc(pct(sample.disk_percent)) +
       (sample.disk_mount_point ? ' (' + E.esc(sample.disk_mount_point) + ')' : '') +
+      ', battery ' + E.esc(batteryText(sample)) +
+      (sample.battery_health_percent !== null && sample.battery_health_percent !== undefined
+        ? ', battery health ' + E.esc(pct(sample.battery_health_percent)) +
+          ' (full-charge against design capacity, as reported by the platform)'
+        : '') +
+      (sample.battery_cycle_count !== null && sample.battery_cycle_count !== undefined
+        ? ', ' + E.esc(sample.battery_cycle_count) + ' cycles'
+        : '') +
       (sample.source ? '. Measured by ' + E.esc(sample.source) + '.' : '.') + '</p>' +
       unsupported +
       '<div class="tablewrap"><table class="bd-table"><thead><tr>' +
