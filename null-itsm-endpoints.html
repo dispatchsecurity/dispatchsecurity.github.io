@@ -522,7 +522,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
       <section class="bd-panel" id="dexLite" aria-label="Endpoint utilization">
         <h2>Endpoint Utilization (DEX-lite)</h2>
-        <p class="bd-copy">The latest CPU, memory, and fullest-disk sample each agent reported on its 30-minute heartbeat. A sample older than 90 minutes is labelled stale with its age and is never shown as live. No sample means unknown, never zero utilization. Attention thresholds (CPU or memory at or above 85%, disk at or above 90%) are descriptive defaults only: there is no experience score, and battery and application performance are not collected.</p>
+        <p class="bd-copy">The latest CPU, memory, fullest-disk, and battery sample each agent reported on its 30-minute heartbeat. A sample older than 90 minutes is labelled stale with its age and is never shown as live. No sample means unknown, never zero utilization. Attention thresholds (CPU or memory at or above 85%, disk at or above 90%, battery discharging at or below 20%) are descriptive defaults only: there is no experience score, a platform reporting no battery is shown as no battery and never 0%, battery health appears only when the platform reports full-charge and design capacity, and application performance is not collected.</p>
         <div id="dexBody" role="status" aria-live="polite"><p class="bd-state">Loading utilization…</p></div>
       </section>
 

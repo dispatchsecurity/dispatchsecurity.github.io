@@ -538,6 +538,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </div>
 
+      <section class="panel" id="knowledge-blocks" aria-label="Reusable content blocks" style="margin-top:12px">
+        <div class="panel-head"><div><h3>Reusable Content Blocks</h3><p>Named snippets copied into articles. Editing a block does not rewrite published articles, and blocks have no approval step.</p></div></div>
+        <div style="padding:14px 18px">
+          <div id="kbBlocksBody" role="status" aria-live="polite">
+            <p class="pop-empty">Loading content blocks…</p>
+          </div>
+        </div>
+      </section>
+
       <p class="demo-note" id="kbDemoNote">Loading the knowledge base…</p>
 
       <div class="grid-head"><div><h2>All Articles</h2><p id="kbCount">Loading articles…</p></div><p>Select an article to read it.</p></div>
@@ -1412,6 +1421,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-knowledge-blocks.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

@@ -549,6 +549,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <p class="p2-note" style="padding:0 18px 14px" id="kevNote">Due dates come from the CISA KEV catalog attached to each finding. Overdue means the due date has passed.</p>
       </section>
 
+      <!-- Exposure age: KEV vendor/product and missing-patch age (candidate 12) -->
+      <section class="panel full" id="exposureAgeSection" aria-label="High-risk software and patch exposure age">
+        <div class="panel-head"><div><h3>Exposure Age</h3><p>Open KEV findings by vendor and product, and missing-patch age from stored dates. Unattributed findings group under unknown; a missing release date counts as unknown date, never as age zero.</p></div></div>
+        <div id="exposureAgeBody" role="status" aria-live="polite" style="padding:0 18px 14px">
+          <p>Loading exposure age from the live backend.</p>
+        </div>
+      </section>
+
       <!-- Phase 2: CVE catalog with EPSS -->
       <section class="panel full" id="cveSection" aria-label="CVE catalog and EPSS">
         <div class="panel-head"><div><h3>CVE Catalog &amp; EPSS</h3><p>Catalog CVEs with exploit-prediction scores. The minimum-EPSS filter is applied by the API, not in the browser.</p></div><span class="badge" id="cveBadge">EPSS</span></div>
@@ -796,6 +804,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 </style>
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-exposure-age.js"></script>
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
