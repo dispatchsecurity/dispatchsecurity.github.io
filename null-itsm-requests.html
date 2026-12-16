@@ -519,6 +519,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <p class="demo-note">Requests you create are stored in this browser only.</p>
       </section>
 
+      <section class="rft-panel" id="requestFulfillmentTasks" aria-label="Request fulfillment task record-keeping"><h2>Fulfillment task record</h2><p class="rft-copy">Tasks recorded against existing service requests. Completing tasks never fulfills a request or notifies the requester.</p><div id="fulfillmentTasksBody" role="status" aria-live="polite"><p class="rft-state">Loading fulfillment tasks…</p></div></section>
+
       <footer class="foot">
         <span class="l">NULL — IT Service Management</span>
         <span>Service &nbsp;/&nbsp; Operations &nbsp;/&nbsp; Assets &nbsp;/&nbsp; Change &nbsp;/&nbsp; Compliance</span>
@@ -807,6 +809,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <script src="js/null-tickets.js"></script>
 
+<script src="js/null-request-fulfillment-tasks.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   /* Requests shell render (see shell-contract.md section 6).

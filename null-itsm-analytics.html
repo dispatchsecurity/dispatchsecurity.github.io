@@ -808,6 +808,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <section class="whh-panel" id="webhookHealth" aria-label="Webhook delivery health summary"><h2>Webhook delivery health</h2><p class="whh-copy">Recorded delivery attempts over the last 30 days by status and HTTP class. Target URLs and secrets are never shown, and nothing here resends or retries.</p><div id="webhookHealthBody" role="status" aria-live="polite"><p class="whh-state">Loading webhook delivery health summary…</p></div></section>
           <section class="als-panel" id="assetLifecycle" aria-label="Asset lifecycle and purchase order summary"><h2>Asset lifecycle and purchase orders</h2><p class="als-copy">Recorded asset states, assignment coverage, and purchase order aging. Missing dates and prices are unknown, never safe or zero. This summary is not an assets UI and creates no requests or orders.</p><div id="assetLifecycleBody" role="status" aria-live="polite"><p class="als-state">Loading asset lifecycle summary…</p></div></section>
 
+          <section class="slr-panel" id="softwareLicenseReconciliation" aria-label="Installed versus licensed software reconciliation candidates"><h2>Installed versus licensed candidates</h2><p class="slr-copy">Name-matched installed counts beside recorded license seats. Warning only: a match is a candidate to review, never a compliance verdict.</p><div id="softwareLicenseReconBody" role="status" aria-live="polite"><p class="slr-state">Loading reconciliation candidates…</p></div></section>
+
           <div class="page-foot">
             <span>NULL ITSM — REPORTS &amp; ANALYTICS</span>
             <span id="footRange">LAST 30 DAYS</span>
@@ -1555,7 +1557,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     <script src="js/null-expiry-horizon.js"></script>
     <script src="js/null-webhook-health.js"></script>
     <script src="js/null-asset-lifecycle-summary.js"></script>
-    <script src="js/null-shell.js"></script>
+    <script src="js/null-software-license-reconciliation.js"></script>
+<script src="js/null-shell.js"></script>
 <script>
   /* Analytics shell render (see shell-contract.md section 6).
      The signed-in name comes from the session, as the old top bar did. */
