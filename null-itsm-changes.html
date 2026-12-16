@@ -459,6 +459,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </form>
         <div class="blackout-violations" id="blackout-violations"></div>
       </section>
+      <section class="coa-panel" id="changeAnalytics" aria-label="Change outcome analytics and approval queue"><h2>Change outcomes and approval queue</h2><p class="coa-copy">Descriptive recorded statuses. The pending list is an approval queue, not a CAB workbench: nothing here auto-approves or executes a change.</p><div id="changeAnalyticsBody" role="status" aria-live="polite"><p class="coa-state">Loading change outcomes…</p></div></section>
       <section class="cal-panel" id="changeCalendar" aria-label="Change maintenance calendar">
         <div class="cal-head">
           <h2 id="changeCalendarTitle">Maintenance calendar</h2>
@@ -1748,7 +1749,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 <script src="js/null-tickets.js"></script>
 <script src="js/null-change-calendar.js"></script>
 
-<script src="js/null-shell.js"></script>
+<script src="js/null-change-analytics.js"></script>
+    <script src="js/null-shell.js"></script>
 <script>
   /* Changes shell render (see shell-contract.md section 6).
      The signed-in name comes from the session, as the old top bar did. */

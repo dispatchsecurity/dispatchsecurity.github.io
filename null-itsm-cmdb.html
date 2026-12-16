@@ -483,6 +483,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </div>
 
+      <section class="imp-panel" id="cmdbImpact" aria-label="CMDB dependency impact preview"><h2>Dependency impact preview</h2><p class="imp-copy">Recorded relationship traversal in both directions. Direction plus recorded type is the whole claim: no outage or impact is inferred, and nothing changes.</p><div id="cmdbImpactBody" role="status" aria-live="polite"><p class="imp-state">Loading impact preview…</p></div></section>
+
       <footer class="foot-note">
         <span>NULL ITSM · Configuration Management Database</span>
         <span class="mono">Assets / Applications / Devices / Relationships / Lifecycle</span>
@@ -1210,7 +1212,8 @@ var apiBootTries = 0;
 <script src="js/null-tickets.js"></script>
 <script src="js/null-cmdb-reconciliation.js"></script>
 
-<script src="js/null-shell.js"></script>
+<script src="js/null-cmdb-impact.js"></script>
+    <script src="js/null-shell.js"></script>
 <script>
   /* CMDB shell render (see shell-contract.md section 6).
      The signed-in name comes from the session, as the old top bar did. */

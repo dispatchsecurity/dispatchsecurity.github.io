@@ -526,6 +526,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div id="agentJobSummaryBody" role="status" aria-live="polite"><p class="fj-state">Loading agent job summary…</p></div>
       </section>
 
+      <section class="dex-panel" id="dexTrend" aria-label="DEX utilization trend"><h2>Utilization trend</h2><p class="dex-copy">Daily coverage and attention share over retained heartbeat samples. Gap days are unknown, never zero, and no experience score is computed.</p><div id="dexTrendBody" role="status" aria-live="polite"><p class="dex-state">Loading utilization trend…</p></div></section>
+
       <section class="bd-panel" id="browserInventory" aria-label="Browser inventory">
         <h2>Browser Inventory</h2>
         <p class="bd-copy">Known browsers detected in the latest software inventory each agent collected, with the version exactly as collected. This is inventory only: NULL does not restrict browsers, manage extensions, or filter web traffic, and no enforcement is claimed. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having no browsers.</p>
@@ -1796,7 +1798,8 @@ var epBootTries = 0;
 <script src="js/null-endpoint-posture.js"></script>
 <script src="js/null-fleet-jobs.js"></script>
 
-<script src="js/null-shell.js"></script>
+<script src="js/null-dex-trend.js"></script>
+    <script src="js/null-shell.js"></script>
 <script>
   /* Endpoints shell render (see shell-contract.md section 6).
      The signed-in name comes from the session, as the old top bar did. */
