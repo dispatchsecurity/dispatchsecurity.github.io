@@ -182,7 +182,12 @@
       E.esc(s.endpoints_total) + ' endpoints. ' + E.esc(s.endpoints_unknown) +
       ' endpoints are unknown (' + E.esc(s.endpoints_without_inventory) +
       ' with no inventory, ' + E.esc(s.endpoints_empty_software_list) +
-      ' with an empty software list): unknown never means nothing installed.</p>';
+      ' with an empty software list): unknown never means nothing installed. Software lists: ' +
+      E.esc(s.endpoints_software_complete || 0) + ' complete, ' +
+      E.esc(s.endpoints_software_truncated || 0) + ' truncated by a collection cap, ' +
+      E.esc(s.endpoints_software_unavailable || 0) + ' unreadable, ' +
+      E.esc(s.endpoints_software_completeness_unknown || 0) +
+      ' with no completeness record. Product endpoint counts are a floor where lists are truncated or unreported.</p>';
     if (!data.items || !data.items.length) {
       host.innerHTML = summary + '<p class="ps-state">' +
         (softwareSearch

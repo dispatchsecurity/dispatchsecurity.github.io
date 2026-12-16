@@ -1,6 +1,7 @@
 /* NULL ITSM — Org Management dashboard client (js/null-tenants.js)
  *
- * Platform-admin API client for the Tenant Management page.
+ * Platform-admin API client for the Tenant Management, Platform Admin
+ * Users, and Platform Audit Logs pages.
  * Lives ALONGSIDE the frozen bridge (js/null-api.js / the inlined
  * <!-- NULL-API --> block) and never edits it.
  *
@@ -237,18 +238,28 @@
             flush("signedout");
             return;
           }
-          // Verify the platform token against a cheap read. An org token
-          // can never authenticate here, so a 401 means "not a platform
-          // session", not "backend problem".
-          platformRequest("/platform/tenants", { params: { limit: 1 } })
+          // Verify the platform token against the session read, which
+          // needs no permission code: a platform admin without
+          // platform:tenants:read is still signed in, and each page
+          // surfaces its own 403 for the reads it cannot make. An org
+          // token can never authenticate here, so a 401 means "not a
+          // platform session", not "backend problem".
+          platformRequest("/platform/auth/me")
             .then(function () {
               _state = "api";
               flush("api");
             })
             .catch(function (err) {
-              if (err && err.status === 401) clearSession();
-              _state = "signedout";
-              flush("signedout");
+              if (err && err.status === 401) {
+                clearSession();
+                _state = "signedout";
+                flush("signedout");
+                return;
+              }
+              /* Any other failure is a backend problem, not a sign-out:
+                 keep the session and let the page say unreachable. */
+              _state = "down";
+              flush("down");
             });
         });
       }
@@ -458,6 +469,88 @@
     });
   }
 
+  /* ---------------- platform admin directory, roles, audit ---------------- */
+  /* Same list contract as the tenant reads: the returned array carries
+     totalCount and truncated so a capped page is never presented as
+     the whole directory or the whole audit history. */
+  function unwrapList(d) {
+    if (d && !Array.isArray(d) && Array.isArray(d.items)) {
+      var rows = d.items;
+      rows.totalCount = typeof d.total === "number" ? d.total : rows.length;
+      rows.truncated = rows.totalCount > rows.length;
+      return rows;
+    }
+    return Array.isArray(d) ? d : [];
+  }
+  function listPlatformAdmins() {
+    return platformRequest("/platform/admins", {
+      params: { limit: 1000, include_total: true },
+    }).then(unwrapList);
+  }
+  function createPlatformAdmin(body) {
+    return platformRequest("/platform/admins", { method: "POST", body: body });
+  }
+  function suspendPlatformAdmin(userId) {
+    return platformRequest("/platform/admins/" + encodeURIComponent(userId) + "/suspend", {
+      method: "PATCH", body: {},
+    });
+  }
+  function reactivatePlatformAdmin(userId) {
+    return platformRequest("/platform/admins/" + encodeURIComponent(userId) + "/reactivate", {
+      method: "POST", body: {},
+    });
+  }
+  function assignPlatformRole(userId, roleId) {
+    return platformRequest("/platform/admins/" + encodeURIComponent(userId) + "/roles", {
+      method: "POST", body: { role_id: roleId },
+    });
+  }
+  function revokePlatformRole(userId, roleId) {
+    return platformRequest(
+      "/platform/admins/" + encodeURIComponent(userId) + "/roles/" + encodeURIComponent(roleId),
+      { method: "DELETE" }
+    );
+  }
+  function listPlatformRoles() {
+    return platformRequest("/platform/roles", {
+      params: { limit: 1000, include_total: true },
+    }).then(unwrapList);
+  }
+  function listPlatformPermissions() {
+    return platformRequest("/platform/permissions", {
+      params: { limit: 1000, include_total: true },
+    }).then(unwrapList);
+  }
+  function configurePlatformRolePermissions(roleId, permissionCodes) {
+    return platformRequest("/platform/roles/" + encodeURIComponent(roleId) + "/permissions", {
+      method: "PUT", body: { permission_codes: permissionCodes },
+    });
+  }
+  function listPlatformInvitations() {
+    return platformRequest("/platform/admin-invitations", {
+      params: { limit: 1000, include_total: true },
+    }).then(unwrapList);
+  }
+  function invitePlatformAdmin(body) {
+    return platformRequest("/platform/admin-invitations", { method: "POST", body: body });
+  }
+  function resendPlatformInvitation(invitationId) {
+    return platformRequest(
+      "/platform/admin-invitations/" + encodeURIComponent(invitationId) + "/resend",
+      { method: "POST", body: {} }
+    );
+  }
+  function revokePlatformInvitation(invitationId) {
+    return platformRequest(
+      "/platform/admin-invitations/" + encodeURIComponent(invitationId) + "/revoke",
+      { method: "POST", body: {} }
+    );
+  }
+  function listPlatformAudit(params) {
+    var p = Object.assign({ limit: 500 }, params || {}, { include_total: true });
+    return platformRequest("/platform/audit", { params: p }).then(unwrapList);
+  }
+
   /* ---------------- public surface ---------------- */
   NS.esc = esc;
   NS.cap = cap;
@@ -489,4 +582,18 @@
   NS.reactivateTenant = reactivateTenant;
   NS.assignPlan = assignPlan;
   NS.cancelPlan = cancelPlan;
+  NS.listPlatformAdmins = listPlatformAdmins;
+  NS.createPlatformAdmin = createPlatformAdmin;
+  NS.suspendPlatformAdmin = suspendPlatformAdmin;
+  NS.reactivatePlatformAdmin = reactivatePlatformAdmin;
+  NS.assignPlatformRole = assignPlatformRole;
+  NS.revokePlatformRole = revokePlatformRole;
+  NS.listPlatformRoles = listPlatformRoles;
+  NS.listPlatformPermissions = listPlatformPermissions;
+  NS.configurePlatformRolePermissions = configurePlatformRolePermissions;
+  NS.listPlatformInvitations = listPlatformInvitations;
+  NS.invitePlatformAdmin = invitePlatformAdmin;
+  NS.resendPlatformInvitation = resendPlatformInvitation;
+  NS.revokePlatformInvitation = revokePlatformInvitation;
+  NS.listPlatformAudit = listPlatformAudit;
 })();

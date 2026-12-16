@@ -1095,6 +1095,37 @@
     return req(API + "/tickets/templates/" + encodeURIComponent(id) + "/apply",
       { method: "POST", body: {} });
   }
+  /* Incident playbook checklists (candidate 6). Templates copy onto
+     a ticket as snapshots; checking a step records actor and time
+     and never moves ticket status. */
+  function listPlaybooks() {
+    return listWithTotal(API + "/tickets/playbooks", { limit: 500 });
+  }
+  function createPlaybook(body) {
+    return req(API + "/tickets/playbooks", { method: "POST", body: body });
+  }
+  function updatePlaybook(id, body) {
+    return req(API + "/tickets/playbooks/" + encodeURIComponent(id), { method: "PATCH", body: body });
+  }
+  function deletePlaybook(id) {
+    return req(API + "/tickets/playbooks/" + encodeURIComponent(id), { method: "DELETE" });
+  }
+  function listTicketChecklists(ticketId) {
+    return listWithTotal(API + "/tickets/" + encodeURIComponent(ticketId) + "/playbook-checklists", { limit: 500 });
+  }
+  function applyPlaybook(ticketId, playbookId) {
+    return req(API + "/tickets/" + encodeURIComponent(ticketId) + "/playbook-checklists",
+      { method: "POST", body: { playbook_id: playbookId } });
+  }
+  function updateChecklistItem(ticketId, checklistId, itemId, body) {
+    return req(API + "/tickets/" + encodeURIComponent(ticketId) +
+      "/playbook-checklists/" + encodeURIComponent(checklistId) +
+      "/items/" + encodeURIComponent(itemId), { method: "PATCH", body: body });
+  }
+  function deleteTicketChecklist(ticketId, checklistId) {
+    return req(API + "/tickets/" + encodeURIComponent(ticketId) +
+      "/playbook-checklists/" + encodeURIComponent(checklistId), { method: "DELETE" });
+  }
   function listRecurring() {
     return listWithTotal(API + "/tickets/recurring", { limit: 500 });
   }
@@ -3326,6 +3357,14 @@
   NS.updateTemplate = updateTemplate;
   NS.deleteTemplate = deleteTemplate;
   NS.applyTemplate = applyTemplate;
+  NS.listPlaybooks = listPlaybooks;
+  NS.createPlaybook = createPlaybook;
+  NS.updatePlaybook = updatePlaybook;
+  NS.deletePlaybook = deletePlaybook;
+  NS.listTicketChecklists = listTicketChecklists;
+  NS.applyPlaybook = applyPlaybook;
+  NS.updateChecklistItem = updateChecklistItem;
+  NS.deleteTicketChecklist = deleteTicketChecklist;
   NS.listRecurring = listRecurring;
   NS.createRecurring = createRecurring;
   NS.updateRecurring = updateRecurring;

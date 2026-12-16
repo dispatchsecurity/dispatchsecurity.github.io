@@ -121,7 +121,13 @@
       E.esc(s.endpoints_unknown) + ' are unknown (' +
       E.esc(s.endpoints_without_inventory) + ' with no inventory, ' +
       E.esc(s.endpoints_empty_software_list) +
-      ' with an empty software list): unknown never means no browsers installed.</p>';
+      ' with an empty software list): unknown never means no browsers installed. ' +
+      E.esc(s.endpoints_no_known_browser_inconclusive || 0) +
+      ' have no browser match but an inconclusive software list (' +
+      E.esc(s.endpoints_software_truncated || 0) + ' truncated by a collection cap, ' +
+      E.esc(s.endpoints_software_unavailable || 0) + ' unreadable, ' +
+      E.esc(s.endpoints_software_completeness_unknown || 0) +
+      ' with no completeness record): a browser could sit past the cap, so absence is not claimed for them.</p>';
     if (!data.items || !data.items.length) {
       host.innerHTML = summary +
         '<p class="bd-state">No known browsers detected in collected software inventory yet.</p>';
