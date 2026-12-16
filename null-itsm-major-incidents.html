@@ -299,6 +299,64 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     </div>
   </section>
 
+  <section class="panel" id="panel-comms-roster">
+    <header>
+      <div>
+        <p class="eyebrow">Stakeholder record</p>
+        <h2>Comms log and responder roster</h2>
+      </div>
+    </header>
+    <div class="body">
+      <p class="panel-note">Record-keeping only: NULL sends nothing, pages nobody, and propagates no status. Record stakeholder communications after sending them through your own channel, and keep the responder roster as a record of who is on the response. Entries are labelled recorded, not sent by NULL.</p>
+      <div class="mic-tools" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:0 0 10px">
+        <label>Major incident <select class="sel" id="micIncident" aria-label="Major incident for comms log and roster"></select></label>
+      </div>
+      <h3 class="detail-h">Stakeholder comms log</h3>
+      <div id="micBody" aria-live="polite">
+        <p>Loading comms log.</p>
+      </div>
+      <div class="mic-tools" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0">
+        <label>Channel
+          <select class="sel" id="micChannel" aria-label="Communication channel">
+            <option value="email">Email</option>
+            <option value="chat">Chat</option>
+            <option value="phone">Phone</option>
+            <option value="bridge">Bridge call</option>
+            <option value="status_page">Status page</option>
+            <option value="in_person">In person</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label>Audience <input id="micAudience" type="text" placeholder="e.g. All staff" /></label>
+        <label>Message as sent <input id="micMessage" type="text" placeholder="What was communicated" /></label>
+        <label>Sent at (as recorded) <input id="micSentAt" type="datetime-local" /></label>
+        <button type="button" class="btn btn-primary btn-small" id="micRecord">Record communication</button>
+      </div>
+      <h3 class="detail-h">Responder roster</h3>
+      <div id="mirBody" aria-live="polite">
+        <p>Loading responder roster.</p>
+      </div>
+      <div class="mic-tools" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0">
+        <label>Member <select class="sel" id="mirMember" aria-label="Responder member"></select></label>
+        <label>Or external name <input id="mirName" type="text" placeholder="Name only, no account" /></label>
+        <label>Role
+          <select class="sel" id="mirRole" aria-label="Responder role">
+            <option value="incident_commander">Incident commander</option>
+            <option value="deputy">Deputy</option>
+            <option value="communications_lead">Communications lead</option>
+            <option value="technical_lead">Technical lead</option>
+            <option value="scribe">Scribe</option>
+            <option value="stakeholder">Stakeholder</option>
+            <option value="subject_matter_expert">Subject matter expert</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label>Contact note <input id="mirNote" type="text" placeholder="e.g. On the bridge" /></label>
+        <button type="button" class="btn btn-primary btn-small" id="mirAdd">Add responder</button>
+      </div>
+    </div>
+  </section>
+
   <section class="panel" id="panel-children-pir">
     <header>
       <div>
@@ -1530,6 +1588,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-major-incident-services.js"></script>
+<script src="js/null-major-incident-comms.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   (function () {

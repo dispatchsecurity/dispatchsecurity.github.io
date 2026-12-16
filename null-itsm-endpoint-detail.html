@@ -404,6 +404,12 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div class="id-actions" id="idActions"></div>
       </div>
 
+      <div class="epanel" id="inventoryChangesPanel" aria-label="Inventory changes">
+        <h2>Inventory Changes</h2>
+        <p class="ic-note">Latest stored inventory record compared with the previous one. One record means history is unknown, not no changes. Missing or unreadable sections are unknown, and capped lists cannot claim removals conclusively: possible changes are labelled as possible.</p>
+        <div id="invChangesBody" role="status" aria-live="polite"><p class="ic-state">Loading inventory changes…</p></div>
+      </div>
+
       <div class="modetabs" role="tablist" aria-label="Endpoint detail views" id="detailTabs">
         <button type="button" class="modetab active" data-tab="overview" role="tab" id="null-tab-overview" aria-selected="true" aria-controls="detailBody">Overview</button>
         <button type="button" class="modetab" data-tab="hardware" role="tab" id="null-tab-hardware" aria-selected="false" aria-controls="detailBody">Hardware</button>
@@ -944,6 +950,7 @@ if(!DETAIL_ID){
 <script src="js/null-tickets.js"></script>
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-browser-dex.js"></script>
+<script src="js/null-inventory-changes.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

@@ -514,6 +514,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div id="softwareInventoryBody" role="status" aria-live="polite"><p class="ps-state">Loading software inventory…</p></div>
       </section>
 
+      <section class="fj-panel" id="fleetComposition" aria-label="Fleet composition and duplicate endpoint candidates">
+        <h2>Fleet Composition and Duplicate Candidates</h2>
+        <p class="fj-copy">Operating system, architecture, agent version, and status distributions over stored endpoint records, with unknown counted separately and denominators on every share. Duplicate hostname, IP, serial, and MAC candidates are warnings for review only: nothing merges, deletes, or renames, and serial numbers and MAC addresses are masked, never shown in full.</p>
+        <div id="fleetCompositionBody" role="status" aria-live="polite"><p class="fj-state">Loading fleet composition…</p></div>
+      </section>
+
+      <section class="fj-panel" id="agentJobSummary" aria-label="Agent job outcome and stuck-job summary">
+        <h2>Agent Job Outcomes</h2>
+        <p class="fj-copy">Job counts by type and status, success and failure rates with denominators, median recorded duration, and stuck candidates past their own recorded expiry. Descriptive only, not policy: no paging, escalation, retry, or expiry sweep runs from this summary, and no failure cause is inferred.</p>
+        <div id="agentJobSummaryBody" role="status" aria-live="polite"><p class="fj-state">Loading agent job summary…</p></div>
+      </section>
+
       <section class="bd-panel" id="browserInventory" aria-label="Browser inventory">
         <h2>Browser Inventory</h2>
         <p class="bd-copy">Known browsers detected in the latest software inventory each agent collected, with the version exactly as collected. This is inventory only: NULL does not restrict browsers, manage extensions, or filter web traffic, and no enforcement is claimed. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having no browsers.</p>
@@ -1782,6 +1794,7 @@ var epBootTries = 0;
 <script src="js/null-inventory-alerts.js"></script>
 <script src="js/null-browser-dex.js"></script>
 <script src="js/null-endpoint-posture.js"></script>
+<script src="js/null-fleet-jobs.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>
