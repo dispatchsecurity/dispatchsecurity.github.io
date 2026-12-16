@@ -20,7 +20,10 @@
 })();
 </script>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#97ba9c" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>NULL ITSM — Knowledge Base</title>
@@ -559,7 +562,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <span class="l">NULL — IT Service Management</span>
         <span>Service &nbsp;/&nbsp; Operations &nbsp;/&nbsp; Assets &nbsp;/&nbsp; Change &nbsp;/&nbsp; Compliance</span>
       </footer>
-    </main>
+    <section class="kbt-panel" id="knowledgeTriage" aria-label="Knowledge stale and feedback triage queue"><h2>Stale and feedback triage queue</h2><p class="kbt-copy">Age buckets, stale published articles, not-helpful feedback, and unmatched searches. Triage only: nothing here approves, publishes, archives, or edits an article.</p><div id="knowledgeTriageBody" role="status" aria-live="polite"><p class="kbt-state">Loading knowledge triage queue…</p></div></section>
+      </main>
 
 <div class="reader-scrim" id="readerScrim"></div>
 <aside class="reader" id="reader" aria-label="Article">
@@ -1421,6 +1425,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-knowledge-triage.js"></script>
 <script src="js/null-knowledge-blocks.js"></script>
 
 <script src="js/null-shell.js"></script>
@@ -1445,5 +1450,6 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 </script>
 
 <script src="js/null-demo-access.js"></script>
-</body>
+<script src="js/null-pwa.js"></script>
+  </body>
 </html>

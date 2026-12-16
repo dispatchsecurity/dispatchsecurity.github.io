@@ -20,7 +20,10 @@
 })();
 </script>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#97ba9c" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>NULL ITSM — Patching</title>
@@ -401,6 +404,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
         </form>
         <p class="pw-note"><b>Approve before execute.</b> A deployment can only execute from Approved (or from Timed out, which re-issues only its timed-out items). A deployment cannot be cancelled once it is executing. Install verification passes only when the package name is present in each endpoint's latest inventory software list; uninstall verification passes only when it is absent. No inventory means pending, never a pass. Group membership is snapshotted into items at creation. Uninstall asks for confirmation before anything is created, and still needs approval before it can execute.</p>
       </section>
+      <section class="pw-panel apt-panel" id="appTemplates" aria-label="App deployment templates and package outcomes"><div class="pw-panel-head"><div><h3>Deployment Templates and Package Outcomes</h3><p>Reusable deployment definitions. Applying a template copies it into a new draft deployment with the same approval and maintenance-window gates as manual creation; nothing auto-executes.</p></div></div><div id="appTemplatesBody" role="status" aria-live="polite"><p class="apt-state">Loading deployment templates…</p></div></section>
     </section>
 
     <!-- ============ DEPLOYMENT POLICIES ============ -->
@@ -578,5 +582,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
   })();
 </script>
 <script src="js/null-patching.js"></script>
-</body>
+<script src="js/null-app-templates.js"></script>
+<script src="js/null-pwa.js"></script>
+  </body>
 </html>
