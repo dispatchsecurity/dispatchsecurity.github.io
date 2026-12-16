@@ -523,6 +523,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div id="fleetCompositionBody" role="status" aria-live="polite"><p class="fj-state">Loading fleet composition…</p></div>
       </section>
 
+      <section class="els-panel" id="endpointStaleness" aria-label="Endpoint last-seen staleness queue"><h2>Last-Seen Staleness</h2><p class="els-copy">Enrolled endpoints by recorded last-seen age, with never-seen separate and unenrolled counted apart. Silence has unknown cause: it confirms neither offline nor compliance.</p><div id="endpointStalenessBody" role="status" aria-live="polite"><p class="els-state">Loading last-seen staleness queue…</p></div></section>
+
       <section class="fj-panel" id="agentJobSummary" aria-label="Agent job outcome and stuck-job summary">
         <h2>Agent Job Outcomes</h2>
         <p class="fj-copy">Job counts by type and status, success and failure rates with denominators, median recorded duration, and stuck candidates past their own recorded expiry. Descriptive only, not policy: no paging, escalation, retry, or expiry sweep runs from this summary, and no failure cause is inferred.</p>
@@ -1800,6 +1802,7 @@ var epBootTries = 0;
 <script src="js/null-browser-dex.js"></script>
 <script src="js/null-endpoint-posture.js"></script>
 <script src="js/null-fleet-jobs.js"></script>
+<script src="js/null-endpoint-staleness.js"></script>
 
 <script src="js/null-dex-trend.js"></script>
     <script src="js/null-shell.js"></script>

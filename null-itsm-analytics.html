@@ -805,6 +805,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
           <section class="exp-panel" id="expiryHorizon" aria-label="Warranty and certificate expiry horizon"><h2>Warranty and certificate expiry horizon</h2><p class="exp-copy">Recorded expiry dates in 30, 60, and 90 day buckets. Missing dates are unknown, never safe, and this creates no requests.</p><div id="expiryHorizonBody" role="status" aria-live="polite"><p class="exp-state">Loading expiry horizon…</p></div></section>
 
+          <section class="whh-panel" id="webhookHealth" aria-label="Webhook delivery health summary"><h2>Webhook delivery health</h2><p class="whh-copy">Recorded delivery attempts over the last 30 days by status and HTTP class. Target URLs and secrets are never shown, and nothing here resends or retries.</p><div id="webhookHealthBody" role="status" aria-live="polite"><p class="whh-state">Loading webhook delivery health summary…</p></div></section>
+
           <div class="page-foot">
             <span>NULL ITSM — REPORTS &amp; ANALYTICS</span>
             <span id="footRange">LAST 30 DAYS</span>
@@ -1550,6 +1552,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 <script src="js/null-service-summary.js"></script>
 
     <script src="js/null-expiry-horizon.js"></script>
+    <script src="js/null-webhook-health.js"></script>
     <script src="js/null-shell.js"></script>
 <script>
   /* Analytics shell render (see shell-contract.md section 6).

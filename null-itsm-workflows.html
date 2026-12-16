@@ -335,6 +335,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
   <p class="page-foot">NULL ITSM: Workflows</p>
 <section class="wdr-panel" id="workflowDryRun" aria-label="Automation rule dry-run preview"><h2>Automation rule dry-run preview</h2><p class="wdr-copy">Read-only condition check over recent tickets. No action executes and nothing is written.</p><div id="workflowDryRunBody" role="status" aria-live="polite"><p class="wdr-state">Loading automation rules…</p></div></section>
+<section class="wrh-panel" id="workflowRunHealth" aria-label="Workflow and automation run health"><h2>Run health</h2><p class="wrh-copy">Recorded run outcomes over the last 30 days and rules or workflows with no recorded run. Nothing here retries, enables, or executes anything.</p><div id="workflowRunHealthBody" role="status" aria-live="polite"><p class="wrh-state">Loading run health summary…</p></div></section>
       </main>
 
 <div class="modal-wrap" id="workflowModal" role="dialog" aria-modal="true" aria-labelledby="workflowModalTitle">
@@ -1704,6 +1705,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-workflow-dry-run.js"></script>
+<script src="js/null-workflow-run-health.js"></script>
 <script src="js/null-workflow-diagram.js"></script>
 <script src="js/null-shell.js"></script>
 <script>

@@ -455,6 +455,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <span class="count-note">Loading queue…</span>
       </div>
 
+      <section class="bka-panel" id="backlogAging" aria-label="Ticket backlog aging queue"><h2>Backlog aging</h2><p class="bka-copy">Open tickets visible to you by age, with unassigned and no-first-response counts. Descriptive only: nothing here assigns, escalates, or pages anyone.</p><div id="backlogAgingBody" role="status" aria-live="polite"><p class="bka-state">Loading backlog aging queue…</p></div></section>
+
       <!-- Bulk assignment -->
       <div class="bulk-bar" id="bulkBar" hidden>
         <span id="bulkCount"></span>
@@ -557,6 +559,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-backlog-aging.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>
