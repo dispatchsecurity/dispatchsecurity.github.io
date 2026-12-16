@@ -245,6 +245,15 @@
   function getSoftwareInventory(params) {
     return req(q(API + '/endpoints/software-inventory', params || {}));
   }
+  function getInventoryChanges(id) {
+    return req(API + '/endpoints/' + encodeURIComponent(id) + '/inventory-changes');
+  }
+  function getFleetComposition() {
+    return req(API + '/endpoints/fleet-composition');
+  }
+  function getAgentJobSummary() {
+    return req(API + '/endpoints/agent-job-summary');
+  }
   function listEnrollmentTokens() { return listWithTotal(API + '/endpoints/enrollment-tokens'); }
   function createEnrollmentToken(hours) { return client().createEnrollmentToken(hours || 24); }
   function revokeEnrollmentToken(id) { return client().revokeEnrollmentToken(id); }
@@ -546,6 +555,9 @@
     getEndpointUtilization: getEndpointUtilization,
     getPostureSummary: getPostureSummary,
     getSoftwareInventory: getSoftwareInventory,
+    getInventoryChanges: getInventoryChanges,
+    getFleetComposition: getFleetComposition,
+    getAgentJobSummary: getAgentJobSummary,
     listEnrollmentTokens: listEnrollmentTokens,
     createEnrollmentToken: createEnrollmentToken,
     revokeEnrollmentToken: revokeEnrollmentToken,
