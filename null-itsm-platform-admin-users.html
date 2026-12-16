@@ -525,11 +525,32 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 <section id="accessDenied" hidden>
   <div class="u-panel" style="max-width:640px;margin:40px auto">
     <h2>Platform Administration is restricted</h2>
-    <p class="psub">Platform Administration is restricted to NULL platform administrators. You are signed in as an organization administrator, so this page is not available in this view.</p>
+    <p class="psub" id="deniedText">Platform Administration is restricted to NULL platform administrators. You are signed in as an organization administrator, so this page is not available in this view.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <button type="button" class="btn-primary" id="btnViewPlatform">View as Platform Admin (demo)</button>
       <a class="btn-ghost" href="null-itsm-command-center.html" style="text-decoration:none;display:inline-flex;align-items:center">Back to Command Center</a>
     </div>
+  </div>
+</section>
+
+<section id="platformSignin" hidden>
+  <div class="u-panel" style="max-width:480px;margin:40px auto">
+    <h2>Platform admin sign-in</h2>
+    <p class="psub">Platform sign-in is separate from organization sign-in. Manage actions also require MFA on the session.</p>
+    <div id="platSigninForm">
+      <div class="field"><label for="platEmail">Platform admin email</label><input type="email" id="platEmail" autocomplete="username"></div>
+      <div class="field"><label for="platPassword">Password</label><input type="password" id="platPassword" autocomplete="current-password"></div>
+      <button type="button" class="btn-primary" id="platSigninBtn">Sign in</button>
+    </div>
+    <div id="platMfaStep" hidden>
+      <div class="field"><label for="platMfaCode">Authenticator code</label><input type="text" id="platMfaCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code"></div>
+      <button type="button" class="btn-primary" id="platMfaVerifyBtn">Verify</button>
+    </div>
+    <div id="platPwStep" hidden>
+      <div class="field"><label for="platNewPassword">New password</label><input type="password" id="platNewPassword" autocomplete="new-password" placeholder="At least 12 characters"></div>
+      <button type="button" class="btn-primary" id="platPwChangeBtn">Set password</button>
+    </div>
+    <div class="d-note" id="platSigninError" hidden></div>
   </div>
 </section>
 <div id="null-shell-root"></div>
@@ -557,15 +578,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     <div class="u-kpis">
       <div class="u-kpi"><svg class="spark" width="72" height="26" viewBox="0 0 72 26" fill="none" aria-hidden="true"><polyline points="2,20 12,16 22,18 32,10 42,13 52,7 62,9 70,3" stroke="#3a5c45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="kl">Platform Admins</div><div class="kv" id="kpiAdmins">0</div><div class="kd">Internal NULL staff</div></div>
       <div class="u-kpi"><svg class="spark" width="72" height="26" viewBox="0 0 72 26" fill="none" aria-hidden="true"><polyline points="2,20 12,16 22,18 32,10 42,13 52,7 62,9 70,3" stroke="#3a5c45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="kl">Super Admins</div><div class="kv" id="kpiSuper">0</div><div class="kd">Highest platform access</div></div>
-      <div class="u-kpi"><svg class="spark" width="72" height="26" viewBox="0 0 72 26" fill="none" aria-hidden="true"><polyline points="2,20 12,16 22,18 32,10 42,13 52,7 62,9 70,3" stroke="#3a5c45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="kl">MFA Enforced</div><div class="kv" id="kpiMfa">0/0</div><div class="kd"><span class="pill p-normal" style="background:var(--green-bg);color:var(--green)">In Policy</span></div></div>
-      <div class="u-kpi"><svg class="spark" width="72" height="26" viewBox="0 0 72 26" fill="none" aria-hidden="true"><polyline points="2,20 12,16 22,18 32,10 42,13 52,7 62,9 70,3" stroke="#3a5c45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="kl">Active Sessions</div><div class="kv" id="kpiSessions">0</div><div class="kd flat">Active accounts</div></div>
+      <div class="u-kpi"><svg class="spark" width="72" height="26" viewBox="0 0 72 26" fill="none" aria-hidden="true"><polyline points="2,20 12,16 22,18 32,10 42,13 52,7 62,9 70,3" stroke="#3a5c45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="kl" id="kpiMfaLabel">MFA Enforced</div><div class="kv" id="kpiMfa">0/0</div><div class="kd"><span class="pill p-normal" style="background:var(--green-bg);color:var(--green)">In Policy</span></div></div>
+      <div class="u-kpi"><svg class="spark" width="72" height="26" viewBox="0 0 72 26" fill="none" aria-hidden="true"><polyline points="2,20 12,16 22,18 32,10 42,13 52,7 62,9 70,3" stroke="#3a5c45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="kl" id="kpiSessionsLabel">Active Sessions</div><div class="kv" id="kpiSessions">0</div><div class="kd flat">Active accounts</div></div>
     </div>
 
     <div class="u-grid">
       <div>
         <section class="u-panel" aria-label="Platform admins">
           <div class="u-panel-head">
-            <div><h2>Platform Admins (<span id="adminsCount">0</span>)</h2><p class="psub">NULL internal personnel with platform access. MFA is enforced for every account. This directory is stored in this browser only, and search covers these browser records only.</p></div>
+            <div><h2>Platform Admins (<span id="adminsCount">0</span>)</h2><p class="psub" id="dirNote">NULL internal personnel with platform access. MFA is enforced for every account. This directory is stored in this browser only, and search covers these browser records only.</p></div>
             <div class="u-tools">
               <input type="search" id="adminSearch" placeholder="Search admins&hellip;" aria-label="Search platform admins">
               <select id="roleFilter" aria-label="Filter by platform role"><option value="">All Roles</option></select>
@@ -580,28 +601,29 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
             <div class="u-showing" id="showing" role="status" aria-live="polite">No platform admins to show</div>
             <div class="u-pager" id="pager"></div>
           </div>
-          <div class="d-note">Platform admin accounts are stored in this browser only. Changes you make here (new platform admins, invites, role changes, suspensions, session revocations) are saved in this browser only — there is no server behind this static site.</div>
+          <div class="d-note" id="storeNote1">Platform admin accounts are stored in this browser only. Changes you make here (new platform admins, invites, role changes, suspensions, session revocations) are saved in this browser only — there is no server behind this static site.</div>
         </section>
       </div>
 
       <div>
         <section class="u-panel u-form" aria-label="Add platform admin">
           <h2>Add Platform Admin</h2>
-          <p class="psub">Create a new NULL internal platform administrator account.</p>
+          <p class="psub" id="formSub">Create a new NULL internal platform administrator account.</p>
           <div class="field"><label for="fName">Full Name <span class="req">*</span></label><input type="text" id="fName" placeholder="e.g., Jordan Ellis" autocomplete="off"></div>
-          <div class="field"><label for="fUser">Username <span class="req">*</span></label><input type="text" id="fUser" placeholder="e.g., jellis" autocomplete="off"></div>
+          <div class="field" id="fUserField"><label for="fUser">Username <span class="req">*</span></label><input type="text" id="fUser" placeholder="e.g., jellis" autocomplete="off"></div>
           <div class="field"><label for="fEmail">Email <span class="req">*</span></label><input type="text" id="fEmail" placeholder="e.g., jellis@null-platform.example" autocomplete="off"></div>
           <div class="field"><label for="fRole">Platform Role <span class="req">*</span></label><select id="fRole"><option value="">Select platform role</option></select></div>
-          <div class="lp-box"><b>MFA enforced</b><br>MFA is enforced for all platform administrators.</div>
+          <div class="field" id="fPasswordField" hidden><label for="fPassword">Initial Password <span class="req">*</span></label><input type="password" id="fPassword" autocomplete="new-password" placeholder="At least 12 characters"><div style="font-size:12px;color:var(--muted);margin-top:4px">Direct creation only: the new admin must change this password at first sign-in. Invites need no password; the invitee sets their own.</div></div>
+          <div class="lp-box" id="mfaBox"><b>MFA enforced</b><br>MFA is enforced for all platform administrators.</div>
           <button type="button" class="btn-primary" id="btnCreateAdmin">Create Platform Admin</button>
           <button type="button" class="btn-ghost" id="btnInvite" style="width:100%;margin-top:8px;justify-content:center">Invite Internal Support</button>
-          <div class="d-note">Invites are recorded in this browser only — no email is sent from this static site.</div>
+          <div class="d-note" id="inviteNote">Invites are recorded in this browser only — no email is sent from this static site.</div>
           <div class="d-note" id="adminMsg" hidden></div>
         </section>
 
         <section class="u-panel" aria-label="Pending invites">
           <h2>Pending Invites</h2>
-          <p class="psub">Invited internal staff who have not yet activated their platform account.</p>
+          <p class="psub" id="invitesSub">Invited internal staff who have not yet activated their platform account.</p>
           <div id="invitesList"><p class="d-empty">No pending invites.</p></div>
         </section>
 
@@ -620,13 +642,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   <div id="tab-roles" class="tab-panel" hidden role="tabpanel" aria-labelledby="null-tab-roles">
     <section class="u-panel" aria-label="Platform roles">
       <div class="u-panel-head">
-        <div><h2>Platform Roles (<span id="rolesCount">6</span>)</h2><p class="psub">Fixed platform roles defined by NULL. Least privilege applies — no role carries more than its job needs.</p></div>
+        <div><h2>Platform Roles (<span id="rolesCount">6</span>)</h2><p class="psub" id="rolesSub">Fixed platform roles defined by NULL. Least privilege applies — no role carries more than its job needs.</p></div>
       </div>
       <table class="u-table" aria-label="Platform roles">
         <thead><tr><th scope="col">Role</th><th scope="col">Description</th><th scope="col">Scope</th><th scope="col">Access Level</th><th scope="col">Admins</th><th scope="col"></th></tr></thead>
         <tbody id="rolesBody"></tbody>
       </table>
-      <div class="d-note">Platform roles are defined by NULL and cannot be created from this UI.</div>
+      <div class="d-note" id="rolesNote">Platform roles are defined by NULL and cannot be created from this UI.</div>
     </section>
 
     <section class="u-panel" aria-label="Role permission configuration" id="permConfigPanel">
@@ -643,14 +665,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   <div id="tab-audit" class="tab-panel" hidden role="tabpanel" aria-labelledby="null-tab-audit">
     <section class="u-panel" aria-label="Platform audit history">
       <div class="u-panel-head">
-        <div><h2>Platform Audit History</h2><p class="psub">Privileged actions recorded on this page, newest first. Read-only here.</p></div>
+        <div><h2>Platform Audit History</h2><p class="psub" id="auditSub">Privileged actions recorded on this page, newest first. Read-only here.</p></div>
         <button type="button" class="btn-ghost" id="btnRefreshAudit">Refresh</button>
       </div>
       <div id="auditList"></div>
     </section>
   </div>
 
-  <div class="d-note">Platform admin accounts are stored in this browser only. These are internal platform personnel, not customer employees. There is no server behind this static site.</div>
+  <div class="d-note" id="footerNote">Platform admin accounts are stored in this browser only. These are internal platform personnel, not customer employees. There is no server behind this static site.</div>
   <div class="foot-note"><span>NULL ITSM &mdash; Platform Administration</span><span>Platform Admins &middot; Roles &middot; Audit</span></div>
 </main>
 
@@ -717,6 +739,25 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   /* No seeded platform admins: the directory starts empty. */
 
   var admins = [], roles = [];
+
+  /* ---------- API mode (candidate: wire to the platform API) ----------
+     Demo mode is untouched: with no backend configured this page keeps
+     its browser-only directory and says so. When a backend is
+     configured and a platform session exists, every read and write
+     goes to /api/v1/platform/* through js/null-tenants.js and browser
+     records are never shown or merged in. A configured backend with
+     no platform session shows platform sign-in, never demo data. */
+  var apiMode = false;
+  var apiPending = false;
+  try {
+    apiPending = !!(new URLSearchParams(window.location.search).get("api") ||
+      sessionStorage.getItem("null-itsm-api-url"));
+  } catch (e) {}
+  var T = null;
+  var apiAdminsError = null, apiRolesError = null, apiInvitesError = null;
+  var apiAuditError = null, apiAuditEntries = null, apiAuditTotal = null;
+  var apiInvites = [], apiPermCatalog = null, apiMe = null;
+  var apiAdminsTotal = null, apiRolesTotal = null;
   function load(){
     try{
       var raw = localStorage.getItem(KEY);
@@ -736,6 +777,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     save();
   }
   function save(){
+    /* Server records are never written into the browser store. */
+    if(apiMode || apiPending) return;
     try{ localStorage.setItem(KEY, JSON.stringify({ v:2, admins:admins, roles:roles })); }catch(e){}
   }
 
@@ -759,6 +802,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   /* Platform audit store (shared with the Platform Audit Logs and Tenant
      Management pages): starts empty; privileged actions append going forward. */
   function platformAudit(action, target, details){
+    /* In API mode the backend writes the audit entry itself; browser
+       entries are never merged into server history. */
+    if(apiMode){ apiLoadAudit(); return; }
     var store = null;
     try{
       var raw = localStorage.getItem(AUDIT_KEY);
@@ -839,6 +885,11 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     return esc(s);
   }
   function mfaCell(a){
+    if(apiMode){
+      return a.mfaEnabled
+        ? '<span class="pa-badge green">MFA enrolled</span>'
+        : '<span class="pa-badge amber">MFA not enrolled</span>';
+    }
     var h = '<span class="pa-badge green">MFA Enforced</span>';
     if(a.mfaReenrollAt) h += '<br><span style="font-size:12px;color:var(--amber);font-weight:600">Re-enrollment required</span>';
     return h;
@@ -852,9 +903,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var body = $("adminsBody");
     if(!rows.length){
       body.innerHTML = '<tr><td colspan="10"><p class="d-empty">' +
-        (admins.length === 0
-          ? "No platform admins yet in this browser. Add one with the form on this page."
-          : "No platform admins match this search or filter.") + "</p></td></tr>";
+        (apiAdminsError
+          ? esc(apiAdminsError)
+          : apiPending && !apiMode
+            ? "Loading the platform directory from the backend."
+            : admins.length === 0
+              ? (apiMode
+                  ? "No platform admins are recorded on the server yet. Add or invite one with the form on this page."
+                  : "No platform admins yet in this browser. Add one with the form on this page.")
+              : "No platform admins match this search or filter.") + "</p></td></tr>";
     } else {
       body.innerHTML = rows.map(function(a){
         var idx = admins.indexOf(a);
@@ -873,10 +930,16 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           '<td data-label=""><div class="u-rowmenu"><button type="button" class="mbtn" data-menu="' + idx + '" aria-label="Row actions for ' + esc(a.name) + '" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-panel-' + idx + '">&#8943;</button>' +
           '<div class="u-menu" id="menu-panel-' + idx + '" role="menu" aria-label="Row actions for ' + esc(a.name) + '" data-menu-panel="' + idx + '" hidden>' +
           '<button type="button" role="menuitem" tabindex="-1" data-view="' + idx + '">View details</button>' +
-          '<button type="button" role="menuitem" tabindex="-1" data-mfa="' + idx + '">Require MFA re-enrollment</button>' +
-          '<button type="button" role="menuitem" tabindex="-1" data-revoke="' + idx + '">Revoke sessions</button>' +
+          /* The platform API has no require-MFA-reenrollment, revoke-
+             sessions, or deactivate endpoint for another admin, so API
+             mode does not offer them. Suspension does revoke the
+             admin's refresh sessions server-side. */
+          (apiMode ? "" :
+            '<button type="button" role="menuitem" tabindex="-1" data-mfa="' + idx + '">Require MFA re-enrollment</button>' +
+            '<button type="button" role="menuitem" tabindex="-1" data-revoke="' + idx + '">Revoke sessions</button>') +
           (a.status === "Active"
-            ? '<button type="button" role="menuitem" tabindex="-1" data-suspend="' + idx + '">Suspend</button><button type="button" role="menuitem" tabindex="-1" data-deactivate="' + idx + '" class="danger">Deactivate</button>'
+            ? '<button type="button" role="menuitem" tabindex="-1" data-suspend="' + idx + '">Suspend</button>' +
+              (apiMode ? "" : '<button type="button" role="menuitem" tabindex="-1" data-deactivate="' + idx + '" class="danger">Deactivate</button>')
             : '<button type="button" role="menuitem" tabindex="-1" data-reactivate="' + idx + '">Reactivate</button>') +
           '</div></div></td></tr>';
       }).join("");
@@ -919,6 +982,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     });
   }
   function renderInvites(){
+    if(apiMode){ renderApiInvites(); return; }
     var inv = admins.filter(function(a){ return a.status === "Invited"; });
     var el = $("invitesList");
     if(!inv.length){ el.innerHTML = '<p class="d-empty">No pending invites.</p>'; return; }
@@ -1002,6 +1066,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   function setStatus(idx, status, verb){
     var a = admins[idx];
     if(!a) return;
+    if(apiMode){
+      var call = status === "Suspended" ? T.suspendPlatformAdmin(a.id)
+        : status === "Active" ? T.reactivatePlatformAdmin(a.id) : null;
+      if(!call){ toast("That status change is not available from the platform API."); return; }
+      call.then(function(){
+        toast(a.name + " is now " + status + " on the server.");
+        return apiLoadDirectory();
+      }).catch(function(err){
+        toast("Could not change status: " + T.errMessage(err));
+      });
+      return;
+    }
     a.status = status;
     a.lastAction = verb + " by " + actorName();
     save(); renderAdmins();
@@ -1012,6 +1088,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   function requireMfa(idx){
     var a = admins[idx];
     if(!a) return;
+    if(apiMode){ toast("Requiring MFA re-enrollment is not available from the platform API."); return; }
     a.mfaReenrollAt = fmtNow(new Date());
     a.lastAction = "MFA re-enrollment required";
     save(); renderAdmins();
@@ -1022,6 +1099,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   function revokeSessions(idx){
     var a = admins[idx];
     if(!a) return;
+    if(apiMode){ toast("Revoking another admin's sessions is not available from the platform API. Suspending the account revokes its refresh sessions."); return; }
     a.sessionsRevokedAt = fmtNow(new Date());
     a.lastAction = "Sessions revoked";
     save(); renderAdmins();
@@ -1081,6 +1159,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     $("detailPanel").scrollIntoView({ behavior:"smooth", block:"nearest" });
   }
   function renderDetail(){
+    if(apiMode){ renderApiDetail(); return; }
     var a = admins[detailIdx];
     var panel = $("detailPanel");
     if(!a){ panel.hidden = true; detailIdx = -1; return; }
@@ -1160,6 +1239,16 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     return admins.filter(function(a){ return a.roles.indexOf(name) !== -1; }).length;
   }
   function renderRoles(){
+    if(apiRolesError){
+      $("rolesBody").innerHTML = '<tr><td colspan="6"><p class="d-empty">' + esc(apiRolesError) + "</p></td></tr>";
+      $("rolesCount").textContent = "0";
+      return;
+    }
+    if(apiMode && !roles.length){
+      $("rolesBody").innerHTML = '<tr><td colspan="6"><p class="d-empty">No platform roles are recorded on the server.</p></td></tr>';
+      $("rolesCount").textContent = "0";
+      return;
+    }
     $("rolesBody").innerHTML = roles.map(function(r, i){
       var access = r.access === "Least Privilege" ? '<span class="role-chip lp">Least Privilege</span>' : esc(r.access);
       return '<tr><td data-label="Role"><b>' + esc(r.name) + '</b></td>' +
@@ -1197,7 +1286,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var role = null;
     roles.forEach(function(r){ if(r.name === permRole) role = r; });
     if(!role){ role = roles[0]; permRole = role.name; sel.value = permRole; }
-    $("permList").innerHTML = PERMISSIONS.map(function(p){
+    var catalog = (apiMode && apiPermCatalog) ? apiPermCatalog : PERMISSIONS;
+    $("permList").innerHTML = catalog.map(function(p){
       var has = role.perms.indexOf(p.id) !== -1;
       var locked = isLocked(p.id);
       return '<label class="perm-row"><input type="checkbox" data-perm="' + esc(p.id) + '"' + (has ? " checked" : "") + (locked ? " disabled" : "") + '>' +
@@ -1212,6 +1302,24 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var role = null;
     roles.forEach(function(r){ if(r.name === permRole) role = r; });
     if(!role) return;
+    if(apiMode){
+      var codes = [];
+      document.querySelectorAll("[data-perm]").forEach(function(c){
+        if(c.checked) codes.push(c.getAttribute("data-perm"));
+      });
+      /* Locked codes stay as recorded on the server role: the checked
+         set above already includes a locked code when the role holds
+         it, because its checkbox renders checked and disabled. */
+      T.configurePlatformRolePermissions(role.id, codes).then(function(updated){
+        role.perms = updated.permissions || codes;
+        toast("Permissions saved for " + role.name + " on the server.");
+        renderPermConfig();
+      }).catch(function(err){
+        toast("Could not save permissions: " + T.errMessage(err));
+        renderPermConfig();
+      });
+      return;
+    }
     var keptLocked = role.perms.filter(function(id){ return isLocked(id); });
     var checked = [];
     document.querySelectorAll("[data-perm]").forEach(function(c){
@@ -1225,6 +1333,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
   /* ---------- audit tab ---------- */
   function renderAudit(){
+    if(apiMode){ renderApiAudit(); return; }
     var entries = loadAudit().slice().reverse();
     var el = $("auditList");
     if(!entries.length){
@@ -1237,7 +1346,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         (en.details ? '<div class="ad">' + esc(en.details) + '</div>' : "") + '</div>';
     }).join("");
   }
-  $("btnRefreshAudit").addEventListener("click", function(){ renderAudit(); toast("Audit entries refreshed from this browser."); });
+  $("btnRefreshAudit").addEventListener("click", function(){
+    if(apiMode){
+      apiLoadAudit().then(function(){ toast("Audit entries refreshed from the server."); });
+      return;
+    }
+    renderAudit(); toast("Audit entries refreshed from this browser.");
+  });
 
   /* ---------- filters / search ---------- */
   function buildRoleOptions(){
@@ -1299,6 +1414,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       : name;
   }
   function addAdmin(status, verb){
+    if(apiMode){ apiAddAdmin(status); return; }
     var f = readForm();
     var err = validateForm(f);
     if(err){ showAdminMsg(err, false); return; }
@@ -1334,13 +1450,490 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     location.reload();
   });
 
+  /* ---------- platform API mode ---------- */
+  function fmtTs(iso){
+    if(!iso) return "Not recorded";
+    var d = new Date(iso);
+    if(isNaN(d.getTime())) return "Not recorded";
+    return fmtNow(d);
+  }
+  function roleByName(name){
+    var found = null;
+    roles.forEach(function(r){ if(r.name === name) found = r; });
+    return found;
+  }
+  function mapApiAdmin(u){
+    return {
+      id: u.id,
+      name: u.full_name || u.email,
+      username: "Not recorded",
+      email: u.email,
+      roles: Array.isArray(u.roles) ? u.roles.slice() : [],
+      mfa: u.mfa_enabled ? "Enforced" : "Not enrolled",
+      mfaEnabled: !!u.mfa_enabled,
+      auth: u.mfa_enabled ? "Password + MFA enrolled" : "Password, MFA not enrolled",
+      status: u.is_active ? "Active" : "Suspended",
+      lastLogin: "Not recorded",
+      lastAction: "Not recorded",
+      source: u.source || "Not recorded",
+      reviewStatus: u.review_status || "Not recorded",
+      createdAt: u.created_at || null
+    };
+  }
+  function mapApiRole(r){
+    return {
+      id: r.id,
+      name: r.name,
+      desc: r.description || "",
+      scope: r.is_system ? "System role" : "Custom role",
+      access: r.access_level || "Not recorded",
+      perms: Array.isArray(r.permissions) ? r.permissions.slice() : []
+    };
+  }
+  function apiLoadDirectory(){
+    var jobs = [];
+    jobs.push(T.listPlatformAdmins().then(function(rows){
+      apiAdminsError = null;
+      apiAdminsTotal = typeof rows.totalCount === "number" ? rows.totalCount : rows.length;
+      admins = rows.map(mapApiAdmin);
+      admins.sort(function(a, b){ return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
+    }).catch(function(err){
+      admins = [];
+      apiAdminsTotal = null;
+      apiAdminsError = err && err.status === 403
+        ? "Your platform session does not hold platform:users:read, so the server directory cannot be shown. No browser records are shown in its place."
+        : "Could not load platform admins from the server: " + T.errMessage(err);
+    }));
+    jobs.push(T.listPlatformRoles().then(function(rows){
+      apiRolesError = null;
+      apiRolesTotal = typeof rows.totalCount === "number" ? rows.totalCount : rows.length;
+      roles = rows.map(mapApiRole);
+      if(!roleByName(permRole) && roles.length) permRole = roles[0].name;
+      var sel = $("permRoleSel");
+      sel.innerHTML = roles.map(function(r){
+        return '<option value="' + esc(r.name) + '">' + esc(r.name) + "</option>";
+      }).join("");
+      sel.value = permRole;
+    }).catch(function(err){
+      roles = [];
+      apiRolesTotal = null;
+      apiRolesError = err && err.status === 403
+        ? "Your platform session does not hold platform:roles:read, so server roles cannot be shown."
+        : "Could not load platform roles from the server: " + T.errMessage(err);
+    }));
+    jobs.push(T.listPlatformInvitations().then(function(rows){
+      apiInvitesError = null;
+      apiInvites = rows.slice();
+    }).catch(function(err){
+      apiInvites = [];
+      apiInvitesError = err && err.status === 403
+        ? "Pending invitations need platform:users:manage with MFA on the session, so they cannot be shown here. That is not the same as no invitations."
+        : "Could not load pending invitations: " + T.errMessage(err);
+    }));
+    jobs.push(T.listPlatformPermissions().then(function(rows){
+      apiPermCatalog = rows.map(function(p){
+        return { id: p.code, label: p.description || p.code, locked: isLocked(p.code) };
+      });
+    }).catch(function(){
+      /* Catalog needs platform:roles:read; fall back to the mirrored
+         labels and let the save surface any server refusal. */
+      apiPermCatalog = null;
+    }));
+    return Promise.all(jobs).then(function(){
+      buildRoleOptions();
+      renderAdmins();
+      renderRoles();
+      renderPermConfig();
+      if(detailIdx >= 0) renderDetail();
+      var note = $("dirNote");
+      if(note){
+        note.textContent = "NULL internal personnel with platform access, loaded from the server. Search covers the loaded server records. MFA enrollment is shown per account; manage actions require MFA on your session." +
+          (apiAdminsTotal !== null && apiAdminsTotal > admins.length
+            ? " Showing the first " + admins.length + " of " + apiAdminsTotal + " server admins."
+            : "");
+      }
+    });
+  }
+  function apiLoadAudit(){
+    return T.listPlatformAudit({ limit: 100 }).then(function(rows){
+      apiAuditError = null;
+      apiAuditEntries = rows.slice();
+      apiAuditTotal = typeof rows.totalCount === "number" ? rows.totalCount : rows.length;
+      renderAudit();
+    }).catch(function(err){
+      apiAuditEntries = null;
+      apiAuditTotal = null;
+      apiAuditError = err && err.status === 403
+        ? "Your platform session does not hold platform:audit:read, so server audit history cannot be shown. Browser entries are not shown in its place."
+        : "Could not load platform audit history from the server: " + T.errMessage(err);
+      renderAudit();
+    });
+  }
+  function renderApiAudit(){
+    var el = $("auditList");
+    if(apiAuditError){
+      el.innerHTML = '<p class="d-empty">' + esc(apiAuditError) + "</p>";
+      return;
+    }
+    if(!apiAuditEntries){
+      el.innerHTML = '<p class="d-empty">Loading platform audit history from the server.</p>';
+      return;
+    }
+    if(!apiAuditEntries.length){
+      el.innerHTML = '<p class="d-empty">No platform audit entries are recorded on the server yet.</p>';
+      return;
+    }
+    var head = '<p class="d-note">Newest first, from the server. Showing ' + apiAuditEntries.length +
+      (apiAuditTotal !== null && apiAuditTotal > apiAuditEntries.length
+        ? " of " + apiAuditTotal + " entries. The Platform Audit Logs page shows more."
+        : " entries.") + "</p>";
+    el.innerHTML = head + apiAuditEntries.map(function(en){
+      var target = (en.resource_type || "resource") +
+        (en.resource_id ? " " + en.resource_id : "");
+      return '<div class="audit-row"><div class="at">' + esc(fmtTs(en.created_at)) +
+        " · actor " + esc(en.actor_id || "not recorded") + "</div>" +
+        '<div class="aa">' + esc(en.action) + ": " + esc(target) + "</div>" +
+        '<div class="ad">Outcome: ' + esc(en.outcome || "not recorded") + "</div></div>";
+    }).join("");
+  }
+  function renderApiInvites(){
+    var el = $("invitesList");
+    if(apiInvitesError){
+      el.innerHTML = '<p class="d-empty">' + esc(apiInvitesError) + "</p>";
+      return;
+    }
+    var pending = apiInvites.filter(function(inv){ return inv.status === "pending"; });
+    var others = apiInvites.filter(function(inv){ return inv.status !== "pending"; });
+    if(!apiInvites.length){
+      el.innerHTML = '<p class="d-empty">No platform invitations are recorded on the server.</p>';
+      return;
+    }
+    function row(inv){
+      var delivery = inv.delivery && inv.delivery.status
+        ? " · delivery " + inv.delivery.status : "";
+      var actions = inv.status === "pending"
+        ? '<button type="button" class="btn-ghost" data-inv-resend="' + esc(inv.id) + '">Resend</button>' +
+          '<button type="button" class="btn-ghost" data-inv-revoke="' + esc(inv.id) + '">Revoke</button>'
+        : "";
+      return '<div class="perm-row"><div style="flex:1"><div class="pl">' + esc(inv.full_name || inv.email) + "</div>" +
+        '<div class="pd">' + esc(inv.email) + " · " + esc(inv.role_name || "role not recorded") +
+        " · expires " + esc(fmtTs(inv.expires_at)) + esc(delivery) + "</div></div>" +
+        '<span class="pa-badge amber">' + esc(inv.status) + "</span>" + actions + "</div>";
+    }
+    el.innerHTML = pending.map(row).join("") + others.map(row).join("");
+    el.querySelectorAll("[data-inv-resend]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true;
+        T.resendPlatformInvitation(b.getAttribute("data-inv-resend")).then(function(inv){
+          toast("Invitation resent to " + inv.email + "." +
+            (inv.accept_url ? " No email provider is configured, so the server returned a development accept link; it is not shown here." : ""));
+          return apiLoadDirectory();
+        }).catch(function(err){
+          b.disabled = false;
+          toast("Could not resend invitation: " + T.errMessage(err));
+        });
+      });
+    });
+    el.querySelectorAll("[data-inv-revoke]").forEach(function(b){
+      b.addEventListener("click", function(){
+        b.disabled = true;
+        T.revokePlatformInvitation(b.getAttribute("data-inv-revoke")).then(function(){
+          toast("Invitation revoked on the server.");
+          return apiLoadDirectory();
+        }).catch(function(err){
+          b.disabled = false;
+          toast("Could not revoke invitation: " + T.errMessage(err));
+        });
+      });
+    });
+  }
+  function renderApiDetail(){
+    var a = admins[detailIdx];
+    var panel = $("detailPanel");
+    if(!a){ panel.hidden = true; detailIdx = -1; return; }
+    $("dName").textContent = a.name;
+    $("dMeta").textContent = a.email;
+    var roleOpts = roles.map(function(r){
+      return '<option value="' + esc(r.name) + '"' +
+        (a.roles.length === 1 && a.roles[0] === r.name ? " selected" : "") +
+        ">" + esc(r.name) + "</option>";
+    }).join("");
+    var statusBtn = a.status === "Active"
+      ? '<button type="button" class="btn-ghost" id="dSuspend">Suspend</button>'
+      : '<button type="button" class="btn-primary" id="dReactivate">Reactivate</button>';
+    $("dBody").innerHTML =
+      '<dl class="pa-detail">' +
+      "<dt>Platform Role(s)</dt><dd>" + (a.roles.length ? a.roles.map(roleChip).join("") : "No role assigned") +
+      '<div style="margin-top:8px"><select id="dRole" aria-label="Set platform role" style="width:100%;height:38px;border:1px solid var(--line2);border-radius:6px;padding:0 10px;font:inherit;font-size:13.5px;background:#fff">' +
+      '<option value="">Set a single platform role…</option>' + roleOpts + "</select>" +
+      '<div style="font-size:12px;color:var(--muted);margin-top:4px">Choosing a role assigns it on the server and revokes the admin\'s other platform roles. The server refuses self-assignment and Super Admin changes without platform:roles:manage.</div></div></dd>' +
+      "<dt>MFA</dt><dd>" + mfaCell(a) + "</dd>" +
+      "<dt>Auth Status</dt><dd>" + esc(a.auth) + "</dd>" +
+      "<dt>Account Status</dt><dd>" + statusBadge(a.status) + "</dd>" +
+      "<dt>Source</dt><dd>" + esc(a.source) + "</dd>" +
+      "<dt>Review Status</dt><dd>" + esc(a.reviewStatus) + "</dd>" +
+      "<dt>Created</dt><dd>" + esc(fmtTs(a.createdAt)) + "</dd>" +
+      "<dt>Last Login</dt><dd>Not recorded by the platform API</dd>" +
+      "</dl>" +
+      '<p class="d-note">Require MFA re-enrollment, revoke sessions, temporary elevated access, and permission review have no platform API endpoint for another admin, so they are not offered here. Suspending revokes the admin\'s refresh sessions.</p>' +
+      '<div class="pa-actions">' + statusBtn + "</div>";
+    $("dRole").addEventListener("change", function(){
+      var name = this.value;
+      if(!name) return;
+      var role = roleByName(name);
+      if(!role){ toast("That role is not loaded from the server."); return; }
+      var others = a.roles.filter(function(rn){ return rn !== name; });
+      T.assignPlatformRole(a.id, role.id).then(function(){
+        var chain = Promise.resolve();
+        others.forEach(function(rn){
+          var other = roleByName(rn);
+          if(other) chain = chain.then(function(){ return T.revokePlatformRole(a.id, other.id); });
+        });
+        return chain;
+      }).then(function(){
+        toast(a.name + " now holds " + name + " on the server.");
+        return apiLoadDirectory();
+      }).catch(function(err){
+        toast("Role change did not complete: " + T.errMessage(err) +
+          " Reloading the server record; it may hold more than one role.");
+        apiLoadDirectory();
+      });
+    });
+    var ds = $("dSuspend");
+    if(ds) ds.addEventListener("click", function(){ setStatus(detailIdx, "Suspended", "Suspended account"); });
+    var dr = $("dReactivate");
+    if(dr) dr.addEventListener("click", function(){ setStatus(detailIdx, "Active", "Reactivated account"); });
+  }
+  function apiAddAdmin(status){
+    var name = $("fName").value.trim();
+    var email = $("fEmail").value.trim();
+    var roleName = $("fRole").value;
+    var role = roleByName(roleName);
+    if(!name || !email || !roleName){ showAdminMsg("Full name, email, and platform role are required.", false); return; }
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ showAdminMsg("Enter a valid email address.", false); return; }
+    if(!role){ showAdminMsg("That role is not loaded from the server. Reload the page and try again.", false); return; }
+    if(status === "Invited"){
+      T.invitePlatformAdmin({ email: email, full_name: name, role_id: role.id }).then(function(inv){
+        showAdminMsg("Invitation recorded on the server for " + inv.email + " with " +
+          (inv.role_name || roleName) + " access." +
+          (inv.accept_url
+            ? " No email provider is configured, so no email was sent; the server returned a development accept link, which is not displayed here."
+            : " Delivery is recorded with the invitation."), true);
+        $("fName").value = ""; $("fEmail").value = ""; $("fRole").value = "";
+        return apiLoadDirectory();
+      }).catch(function(err){
+        showAdminMsg("Invitation failed: " + T.errMessage(err), false);
+      });
+      return;
+    }
+    var password = $("fPassword").value;
+    if(!password || password.length < 12){
+      showAdminMsg("Direct creation needs an initial password of at least 12 characters. The new admin must change it at first sign-in.", false);
+      return;
+    }
+    T.createPlatformAdmin({ email: email, full_name: name, password: password }).then(function(created){
+      $("fPassword").value = "";
+      return T.assignPlatformRole(created.id, role.id).then(function(){
+        showAdminMsg("Platform admin " + created.full_name + " (" + created.email + ") created on the server with " +
+          roleName + " access. They must change the initial password at first sign-in.", true);
+      }).catch(function(err){
+        showAdminMsg("Account created on the server, but assigning " + roleName + " failed: " +
+          T.errMessage(err) + " The account currently holds no platform role from this action.", false);
+      });
+    }).then(function(){
+      $("fName").value = ""; $("fEmail").value = ""; $("fRole").value = "";
+      return apiLoadDirectory();
+    }).catch(function(err){
+      $("fPassword").value = "";
+      showAdminMsg("Create failed: " + T.errMessage(err), false);
+    });
+  }
+  function applyApiCopy(){
+    document.querySelectorAll(".um-switch").forEach(function(b){ b.remove(); });
+    var denied = $("accessDenied"), main = $("pageMain"), signin = $("platformSignin");
+    if(denied) denied.hidden = true;
+    if(signin) signin.hidden = true;
+    if(main) main.style.display = "";
+    $("dirNote").textContent = "NULL internal personnel with platform access, loaded from the server. Search covers the loaded server records. MFA enrollment is shown per account; manage actions require MFA on your session.";
+    $("storeNote1").textContent = "Live server data. Changes here write to the platform backend and are recorded in the server audit history. Browser demo records are not shown or merged in.";
+    $("formSub").textContent = "Invite internal staff, or create an account directly with an initial password they must change at first sign-in.";
+    $("fUserField").hidden = true;
+    $("fPasswordField").hidden = false;
+    $("mfaBox").innerHTML = "<b>MFA required for manage actions</b><br>Every platform manage permission requires MFA on the session. Read views work without it.";
+    $("inviteNote").textContent = "Invites are recorded on the server. Delivery depends on the configured email provider; with none configured, no email is sent.";
+    $("invitesSub").textContent = "Platform invitations recorded on the server, newest state first as returned.";
+    $("rolesSub").textContent = "Platform roles recorded on the server. Least privilege applies: no role carries more than its job needs.";
+    $("rolesNote").textContent = "Roles are read from the server. Creating or deleting roles is not offered on this page.";
+    $("auditSub").textContent = "Privileged platform actions recorded on the server, newest first. Read-only here.";
+    $("footerNote").textContent = "Live server data. These are internal platform personnel, not customer employees.";
+    $("kpiMfaLabel").textContent = "MFA Enrolled";
+    $("kpiSessionsLabel").textContent = "Active Accounts";
+    var sf = $("statusFilter");
+    sf.innerHTML = '<option value="">All Statuses</option><option>Active</option><option>Suspended</option>';
+    state.status = "";
+    var ths = document.querySelectorAll("#tab-roles thead th");
+    if(ths[2]) ths[2].textContent = "Role Type";
+  }
+  function showPlatformSignin(){
+    var denied = $("accessDenied"), main = $("pageMain"), signin = $("platformSignin");
+    if(denied) denied.hidden = true;
+    if(main) main.style.display = "none";
+    if(signin){
+      signin.hidden = false;
+      var em = $("platEmail");
+      if(em) em.focus();
+    }
+  }
+  function wirePlatformSignin(){
+    var btn = $("platSigninBtn");
+    if(!btn || btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    var mfaToken = null, pwToken = null;
+    function showErr(msg){
+      var el = $("platSigninError");
+      if(el){ el.textContent = msg; el.hidden = false; }
+    }
+    btn.addEventListener("click", function(){
+      var email = ($("platEmail").value || "").trim();
+      var password = $("platPassword").value || "";
+      $("platSigninError").hidden = true;
+      if(!email || !password){ showErr("Enter your platform admin email and password."); return; }
+      btn.disabled = true;
+      T.platformLogin(email, password).then(function(result){
+        btn.disabled = false;
+        if(result && result.status === "ok"){ location.reload(); return; }
+        if(result && result.status === "mfa_required"){
+          mfaToken = result.mfa_token;
+          $("platSigninForm").hidden = true;
+          $("platMfaStep").hidden = false;
+          $("platMfaCode").focus();
+          return;
+        }
+        if(result && result.status === "password_change_required"){
+          pwToken = result.password_change_token;
+          $("platSigninForm").hidden = true;
+          $("platPwStep").hidden = false;
+          $("platNewPassword").focus();
+          return;
+        }
+        showErr("Sign-in failed: unexpected status " + (result && result.status) + ".");
+      }).catch(function(err){
+        btn.disabled = false;
+        showErr(T.errMessage(err));
+      });
+    });
+    $("platPassword").addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); btn.click(); }
+    });
+    $("platMfaVerifyBtn").addEventListener("click", function(){
+      var code = ($("platMfaCode").value || "").trim();
+      if(!/^\d{6}$/.test(code)){ showErr("Enter the 6-digit code from your authenticator app."); return; }
+      var b = this;
+      b.disabled = true;
+      T.platformMfaChallenge(mfaToken, code).then(function(result){
+        b.disabled = false;
+        if(result && result.status === "ok"){ location.reload(); return; }
+        showErr("That code was not accepted. Try the current code from your authenticator app.");
+      }).catch(function(err){
+        b.disabled = false;
+        showErr(T.errMessage(err));
+      });
+    });
+    $("platPwChangeBtn").addEventListener("click", function(){
+      var np = $("platNewPassword").value || "";
+      if(np.length < 12){ showErr("The new password must be at least 12 characters."); return; }
+      var b = this;
+      b.disabled = true;
+      T.platformPasswordChange(pwToken, np).then(function(){
+        b.disabled = false;
+        $("platPwStep").hidden = true;
+        $("platSigninForm").hidden = false;
+        showErr("Password set. Sign in with the new password.");
+      }).catch(function(err){
+        b.disabled = false;
+        showErr(T.errMessage(err));
+      });
+    });
+  }
+  function rewireDeniedButton(label, handler){
+    var old = $("btnViewPlatform");
+    if(!old) return;
+    var next = old.cloneNode(true);
+    old.parentNode.replaceChild(next, old);
+    next.textContent = label;
+    next.addEventListener("click", handler);
+  }
+  function startPlatformApi(){
+    var waited = 0;
+    var timer = setInterval(function(){
+      waited += 100;
+      if(window.NULLTenants){
+        clearInterval(timer);
+        T = window.NULLTenants;
+        T.whenReady(function(stateName){
+          if(stateName === "demo"){
+            if(apiPending){
+              /* Configured signal was stale; restore demo behaviour. */
+              apiPending = false;
+              load(); buildRoleOptions(); renderAdmins(); renderRoles();
+              renderPermConfig(); renderAudit();
+            }
+            return;
+          }
+          if(stateName === "down"){
+            var main = $("pageMain"), denied = $("accessDenied");
+            if(main) main.style.display = "none";
+            if($("platformSignin")) $("platformSignin").hidden = true;
+            if(denied){
+              denied.hidden = false;
+              $("deniedText").textContent = "The NULL platform backend is unreachable. Platform admin data cannot be loaded until the backend is back. Browser demo records are not shown in its place.";
+              rewireDeniedButton("Retry", function(){ location.reload(); });
+            }
+            return;
+          }
+          if(stateName === "signedout"){
+            var main2 = $("pageMain"), denied2 = $("accessDenied");
+            if(main2) main2.style.display = "none";
+            if(denied2){
+              denied2.hidden = false;
+              var hasOrg = false;
+              try{ hasOrg = !!sessionStorage.getItem("null-itsm-session"); }catch(e){}
+              $("deniedText").textContent = hasOrg
+                ? "Platform Administration is restricted to NULL platform administrators. You are signed in as an organization administrator, so this page is not available in this view. Platform sign-in is separate."
+                : "Platform Administration is restricted to NULL platform administrators. Sign in with a platform administrator account to continue.";
+              rewireDeniedButton("Platform admin sign-in", showPlatformSignin);
+            }
+            wirePlatformSignin();
+            return;
+          }
+          apiMode = true;
+          apiPending = false;
+          applyApiCopy();
+          T.platformMe().then(function(me){ apiMe = me; }).catch(function(){ apiMe = null; });
+          apiLoadDirectory();
+          apiLoadAudit();
+        });
+        return;
+      }
+      if(waited >= 5000) clearInterval(timer);
+    }, 100);
+  }
+
   /* ---------- go ---------- */
-  load();
+  if(apiPending){
+    /* A backend is configured: never flash browser demo records while
+       the platform state resolves. */
+    admins = [];
+    roles = JSON.parse(JSON.stringify(SEED_ROLES));
+  } else {
+    load();
+  }
   buildRoleOptions();
   renderAdmins();
   renderRoles();
   renderPermConfig();
   renderAudit();
+  startPlatformApi();
   try{
     var tab = new URLSearchParams(window.location.search).get("tab");
     if(tab === "roles" || tab === "audit") activateTab(tab, false);
@@ -1355,7 +1948,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
-
+<script src="js/null-tenants.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   /* Platform Admin Users shell render (see shell-contract.md section 6).

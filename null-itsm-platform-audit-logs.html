@@ -470,13 +470,32 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <section id="accessDenied" class="panel" hidden style="margin:24px;max-width:720px">
         <h3>Platform Administration is restricted</h3>
-        <p>Platform Administration is restricted to NULL platform administrators. You are signed in as an organization administrator, so this page is not available in this view.</p>
+        <p id="deniedText">Platform Administration is restricted to NULL platform administrators. You are signed in as an organization administrator, so this page is not available in this view.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="view-all" onclick="try{sessionStorage.setItem('null-itsm-platform-mode','1')}catch(e){} location.reload()">View as Platform Admin (demo)</button>
+          <button type="button" class="view-all" id="btnViewPlatform" onclick="try{sessionStorage.setItem('null-itsm-platform-mode','1')}catch(e){} location.reload()">View as Platform Admin (demo)</button>
           <a class="view-all" href="null-itsm-command-center.html">Back to Command Center</a>
         </div>
       </section>
 
+
+<section id="platformSignin" class="panel" hidden style="margin:24px;max-width:560px">
+  <h3>Platform admin sign-in</h3>
+  <p>Platform sign-in is separate from organization sign-in.</p>
+  <div id="platSigninForm">
+    <p><label for="platEmail">Platform admin email</label><br><input id="platEmail" type="email" autocomplete="username" style="width:100%;max-width:420px"></p>
+    <p><label for="platPassword">Password</label><br><input id="platPassword" type="password" autocomplete="current-password" style="width:100%;max-width:420px"></p>
+    <button type="button" class="view-all" id="platSigninBtn">Sign in</button>
+  </div>
+  <div id="platMfaStep" hidden>
+    <p><label for="platMfaCode">Authenticator code</label><br><input id="platMfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" style="width:100%;max-width:420px"></p>
+    <button type="button" class="view-all" id="platMfaVerifyBtn">Verify</button>
+  </div>
+  <div id="platPwStep" hidden>
+    <p><label for="platNewPassword">New password</label><br><input id="platNewPassword" type="password" autocomplete="new-password" placeholder="At least 12 characters" style="width:100%;max-width:420px"></p>
+    <button type="button" class="view-all" id="platPwChangeBtn">Set password</button>
+  </div>
+  <p id="platSigninError" hidden></p>
+</section>
 <div id="null-shell-root"></div>
         <main class="content" id="pageMain" style="display:none">
       
@@ -485,10 +504,10 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <section class="page-head">
         <div class="eyebrow">Platform Administration</div>
         <h1 class="title">Platform Audit Logs</h1>
-        <p class="subtitle">Append-only record of privileged platform actions &mdash; who did what, when, and to what.</p>
+        <p class="subtitle" id="auditSubtitle">Append-only record of privileged platform actions &mdash; who did what, when, and to what.</p>
         <div class="head-meta">
           <span class="pill"><span class="live" aria-hidden="true" style="background:var(--muted,#8a8a8a)"></span> Append-only</span>
-          <span class="pill">Stored in this browser only</span>
+          <span class="pill" id="storePill">Stored in this browser only</span>
           <span class="pill">NULL ITSM &middot; V1.0</span>
         </div>
       </section>
@@ -496,7 +515,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <!-- KPI cards -->
       <section class="kpi-grid" aria-label="Audit log summary">
         <article class="kpi">
-          <div class="k-label">Total Entries</div>
+          <div class="k-label" id="kpiTotalLabel">Total Entries</div>
           <div class="k-row"><span class="k-val" id="kpiTotal">0</span></div>
         </article>
         <article class="kpi">
@@ -504,11 +523,11 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <div class="k-row"><span class="k-val" id="kpiToday">0</span></div>
         </article>
         <article class="kpi">
-          <div class="k-label">Actors</div>
+          <div class="k-label" id="kpiActorsLabel">Actors</div>
           <div class="k-row"><span class="k-val" id="kpiActors">0</span></div>
         </article>
         <article class="kpi">
-          <div class="k-label">Actions</div>
+          <div class="k-label" id="kpiActionsLabel">Actions</div>
           <div class="k-row"><span class="k-val" id="kpiActions">0</span></div>
         </article>
       </section>
@@ -516,7 +535,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <!-- Audit entries table -->
       <section class="panel table-panel" id="audit-logs">
         <div class="panel-head">
-          <div><h2>Audit Entries (<span id="auditCount">0</span>)</h2><p>Newest first. Every privileged action taken on the platform pages writes an entry here automatically.</p></div>
+          <div><h2>Audit Entries (<span id="auditCount">0</span>)</h2><p id="auditPanelSub">Newest first. Every privileged action taken on the platform pages writes an entry here automatically.</p></div>
           <div class="table-tools">
             <label class="mini-search"><span aria-hidden="true">&#8981;</span><input id="auditSearch" type="search" placeholder="Search actor, action, target, or details&hellip;" aria-label="Search audit entries" /></label>
             <select class="sel" id="actionFilter" aria-label="Filter by action">
@@ -528,7 +547,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
             <button class="view-all" type="button" id="btnExport">Export CSV &darr;</button>
           </div>
         </div>
-        <div class="append-note"><b>Append-only in this UI</b> &mdash; entries cannot be edited or deleted here. This browser store keeps the newest 500 entries; older entries are dropped when the cap is reached, so this is not a complete server audit history. Every privileged action taken on the platform pages writes an entry here automatically.</div>
+        <div class="append-note" id="appendNote"><b>Append-only in this UI</b> &mdash; entries cannot be edited or deleted here. This browser store keeps the newest 500 entries; older entries are dropped when the cap is reached, so this is not a complete server audit history. Every privileged action taken on the platform pages writes an entry here automatically.</div>
         <div class="table-wrap">
         <table aria-label="Platform audit logs">
           <thead><tr><th scope="col">Timestamp</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Details</th></tr></thead>
@@ -572,6 +591,20 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   /* No seeded entries: the audit log starts empty. */
   var entries = [];
   var storeCorrupt = false;
+
+  /* API mode: with a backend configured and a platform session, entries
+     come from GET /api/v1/platform/audit only. Browser entries are
+     never merged into server history, and a configured backend with
+     no platform session shows platform sign-in, never demo entries. */
+  var apiMode = false;
+  var apiPending = false;
+  try {
+    apiPending = !!(new URLSearchParams(window.location.search).get("api") ||
+      sessionStorage.getItem("null-itsm-api-url"));
+  } catch (e) {}
+  var T = null;
+  var apiTotal = null;
+  var apiError = null;
   function load(){
     var raw = null;
     try{ raw = localStorage.getItem(KEY); }catch(e){}
@@ -652,15 +685,24 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(noRows){
       noRows.style.display = rows.length ? "none" : "";
       var cell = noRows.querySelector("td");
-      if(cell) cell.textContent = entries.length === 0
-        ? "No audit entries yet. Privileged actions on the platform pages will write entries here."
-        : "No audit entries match that search or filter. Try a different filter or clear the search.";
+      if(cell) cell.textContent = apiError
+        ? apiError
+        : apiPending && !apiMode
+          ? "Loading platform audit entries from the server."
+          : entries.length === 0
+            ? (apiMode
+                ? "No platform audit entries are recorded on the server yet."
+                : "No audit entries yet. Privileged actions on the platform pages will write entries here.")
+            : "No audit entries match that search or filter. Try a different filter or clear the search.";
     }
     var end = Math.min(list.length, start + PER_PAGE);
     $("showing").textContent = list.length
-      ? "Showing " + (start + 1) + "\u2013" + end + " of " + list.length + (list.length !== entries.length ? " (filtered from " + entries.length + ")" : "")
+      ? "Showing " + (start + 1) + "\u2013" + end + " of " + list.length + (list.length !== entries.length ? " (filtered from " + entries.length + ")" : "") +
+        (apiMode && apiTotal !== null && apiTotal > entries.length
+          ? ". Loaded the newest " + entries.length + " of " + apiTotal + " server entries; search and filters cover the loaded entries only."
+          : "")
       : "No audit entries to show";
-    $("auditCount").textContent = entries.length;
+    $("auditCount").textContent = apiMode && apiTotal !== null ? apiTotal : entries.length;
     renderPager(pages);
   }
   function renderPager(pages){
@@ -685,7 +727,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   }
   function renderKpis(){
     var now = new Date();
-    $("kpiTotal").textContent = entries.length;
+    $("kpiTotal").textContent = apiMode && apiTotal !== null ? apiTotal : entries.length;
     $("kpiToday").textContent = entries.filter(function(e){
       /* Parse-based local-day check only. Prefix-matching the ISO
          string counted entries written yesterday evening local time
@@ -728,7 +770,12 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     a.download = "null-itsm-platform-audit-logs.csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
-    show("Exported " + list.length + " audit entries from this browser store to CSV. This is not a server audit export.");
+    show(apiMode
+      ? "Exported " + list.length + " loaded server audit entries to CSV." +
+        (apiTotal !== null && apiTotal > entries.length
+          ? " The server holds " + apiTotal + " entries; only the loaded newest " + entries.length + " were searched and exported."
+          : "")
+      : "Exported " + list.length + " audit entries from this browser store to CSV. This is not a server audit export.");
   }
 
   /* ---------- sidebar drawer + collapsible groups (as on the template) ---------- */
@@ -768,8 +815,208 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     
   })();
 
+  /* ---------- platform API mode ---------- */
+  function mapApiEntry(en){
+    var meta = "";
+    try {
+      var keys = en.metadata && typeof en.metadata === "object" ? Object.keys(en.metadata) : [];
+      if(keys.length){
+        meta = keys.map(function(k){
+          var v = en.metadata[k];
+          return k + ": " + (typeof v === "object" ? JSON.stringify(v) : String(v));
+        }).join("; ");
+        if(meta.length > 300) meta = meta.slice(0, 300) + "...";
+      }
+    } catch (e) {}
+    return {
+      ts: en.created_at || "",
+      actor: en.actor_id || "Not recorded",
+      action: en.action || "Not recorded",
+      target: (en.resource_type || "resource") + (en.resource_id ? " " + en.resource_id : "") +
+        (en.organization_id ? " (organization " + en.organization_id + ")" : ""),
+      details: "Outcome: " + (en.outcome || "not recorded") + (meta ? ". " + meta : "")
+    };
+  }
+  function applyApiCopy(){
+    document.querySelectorAll(".um-switch").forEach(function(b){ b.remove(); });
+    var denied = $("accessDenied"), main = $("pageMain"), signin = $("platformSignin");
+    if(denied) denied.hidden = true;
+    if(signin) signin.hidden = true;
+    if(main) main.style.display = "";
+    $("auditSubtitle").textContent = "Append-only record of privileged platform actions recorded on the server: who did what, when, and to what.";
+    $("storePill").textContent = "Live server data";
+    $("auditPanelSub").textContent = "Newest first, from the server. Browser demo entries are not shown or merged in.";
+    $("appendNote").innerHTML = "<b>Append-only</b>: entries cannot be edited or deleted here. " +
+      "This page loads the newest 500 server entries; search, filters, the today, actor, and action counts, and CSV export cover the loaded entries only. Total Entries is the server total.";
+    $("storeNote").textContent = "Live data from the NULL platform backend. No audit entries are stored in this browser in this view.";
+    $("kpiTotalLabel").textContent = "Total Entries (server)";
+    $("kpiActorsLabel").textContent = "Actors (loaded)";
+    $("kpiActionsLabel").textContent = "Actions (loaded)";
+  }
+  function apiLoadAudit(){
+    return T.listPlatformAudit({ limit: 500 }).then(function(rows){
+      apiError = null;
+      apiTotal = typeof rows.totalCount === "number" ? rows.totalCount : rows.length;
+      entries = rows.map(mapApiEntry);
+      state.page = 1;
+      buildFilterOptions();
+      renderKpis();
+      render();
+    }).catch(function(err){
+      entries = [];
+      apiTotal = null;
+      apiError = err && err.status === 403
+        ? "Your platform session does not hold platform:audit:read, so server audit history cannot be shown. Browser entries are not shown in its place."
+        : "Could not load platform audit entries from the server: " + T.errMessage(err);
+      buildFilterOptions();
+      renderKpis();
+      render();
+    });
+  }
+  function showPlatformSignin(){
+    var denied = $("accessDenied"), main = $("pageMain"), signin = $("platformSignin");
+    if(denied) denied.hidden = true;
+    if(main) main.style.display = "none";
+    if(signin){
+      signin.hidden = false;
+      var em = $("platEmail");
+      if(em) em.focus();
+    }
+  }
+  function wirePlatformSignin(){
+    var btn = $("platSigninBtn");
+    if(!btn || btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    var mfaToken = null, pwToken = null;
+    function showErr(msg){
+      var el = $("platSigninError");
+      if(el){ el.textContent = msg; el.hidden = false; }
+    }
+    btn.addEventListener("click", function(){
+      var email = ($("platEmail").value || "").trim();
+      var password = $("platPassword").value || "";
+      $("platSigninError").hidden = true;
+      if(!email || !password){ showErr("Enter your platform admin email and password."); return; }
+      btn.disabled = true;
+      T.platformLogin(email, password).then(function(result){
+        btn.disabled = false;
+        if(result && result.status === "ok"){ location.reload(); return; }
+        if(result && result.status === "mfa_required"){
+          mfaToken = result.mfa_token;
+          $("platSigninForm").hidden = true;
+          $("platMfaStep").hidden = false;
+          $("platMfaCode").focus();
+          return;
+        }
+        if(result && result.status === "password_change_required"){
+          pwToken = result.password_change_token;
+          $("platSigninForm").hidden = true;
+          $("platPwStep").hidden = false;
+          $("platNewPassword").focus();
+          return;
+        }
+        showErr("Sign-in failed: unexpected status " + (result && result.status) + ".");
+      }).catch(function(err){
+        btn.disabled = false;
+        showErr(T.errMessage(err));
+      });
+    });
+    $("platPassword").addEventListener("keydown", function(e){
+      if(e.key === "Enter"){ e.preventDefault(); btn.click(); }
+    });
+    $("platMfaVerifyBtn").addEventListener("click", function(){
+      var code = ($("platMfaCode").value || "").trim();
+      if(!/^\d{6}$/.test(code)){ showErr("Enter the 6-digit code from your authenticator app."); return; }
+      var b = this;
+      b.disabled = true;
+      T.platformMfaChallenge(mfaToken, code).then(function(result){
+        b.disabled = false;
+        if(result && result.status === "ok"){ location.reload(); return; }
+        showErr("That code was not accepted. Try the current code from your authenticator app.");
+      }).catch(function(err){
+        b.disabled = false;
+        showErr(T.errMessage(err));
+      });
+    });
+    $("platPwChangeBtn").addEventListener("click", function(){
+      var np = $("platNewPassword").value || "";
+      if(np.length < 12){ showErr("The new password must be at least 12 characters."); return; }
+      var b = this;
+      b.disabled = true;
+      T.platformPasswordChange(pwToken, np).then(function(){
+        b.disabled = false;
+        $("platPwStep").hidden = true;
+        $("platSigninForm").hidden = false;
+        showErr("Password set. Sign in with the new password.");
+      }).catch(function(err){
+        b.disabled = false;
+        showErr(T.errMessage(err));
+      });
+    });
+  }
+  function rewireDeniedButton(label, handler){
+    var old = $("btnViewPlatform");
+    if(!old) return;
+    var next = old.cloneNode(true);
+    next.removeAttribute("onclick");
+    old.parentNode.replaceChild(next, old);
+    next.textContent = label;
+    next.addEventListener("click", handler);
+  }
+  function startPlatformApi(){
+    var waited = 0;
+    var timer = setInterval(function(){
+      waited += 100;
+      if(window.NULLTenants){
+        clearInterval(timer);
+        T = window.NULLTenants;
+        T.whenReady(function(stateName){
+          if(stateName === "demo"){
+            if(apiPending){
+              apiPending = false;
+              load(); buildFilterOptions(); renderKpis(); render();
+            }
+            return;
+          }
+          if(stateName === "down"){
+            var main = $("pageMain"), denied = $("accessDenied");
+            if(main) main.style.display = "none";
+            if($("platformSignin")) $("platformSignin").hidden = true;
+            if(denied){
+              denied.hidden = false;
+              $("deniedText").textContent = "The NULL platform backend is unreachable. Platform audit entries cannot be loaded until the backend is back. Browser demo entries are not shown in its place.";
+              rewireDeniedButton("Retry", function(){ location.reload(); });
+            }
+            return;
+          }
+          if(stateName === "signedout"){
+            var main2 = $("pageMain"), denied2 = $("accessDenied");
+            if(main2) main2.style.display = "none";
+            if(denied2){
+              denied2.hidden = false;
+              var hasOrg = false;
+              try{ hasOrg = !!sessionStorage.getItem("null-itsm-session"); }catch(e){}
+              $("deniedText").textContent = hasOrg
+                ? "Platform Administration is restricted to NULL platform administrators. You are signed in as an organization administrator, so this page is not available in this view. Platform sign-in is separate."
+                : "Platform Administration is restricted to NULL platform administrators. Sign in with a platform administrator account to continue.";
+              rewireDeniedButton("Platform admin sign-in", showPlatformSignin);
+            }
+            wirePlatformSignin();
+            return;
+          }
+          apiMode = true;
+          apiPending = false;
+          applyApiCopy();
+          apiLoadAudit();
+        });
+        return;
+      }
+      if(waited >= 5000) clearInterval(timer);
+    }, 100);
+  }
+
   /* ---------- go ---------- */
-  load();
+  if(!apiPending) load();
   if(storeCorrupt){
     var note = $("storeNote");
     if(note) note.textContent = "The saved audit store in this browser was unreadable, so it was preserved under a backup key and a fresh store was started. Entries below do not include the preserved copy.";
@@ -777,6 +1024,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   buildFilterOptions();
   renderKpis();
   render();
+  startPlatformApi();
 })();
 </script>
 
@@ -787,6 +1035,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-tenants.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

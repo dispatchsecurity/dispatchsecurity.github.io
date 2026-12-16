@@ -502,6 +502,11 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     <button type="button" role="tab" id="null-tab-forms" class="tab" data-tab="forms" aria-selected="false" aria-controls="tab-forms">Custom fields (<span id="cForms">0</span>)</button>
     <button type="button" role="tab" id="null-tab-approvals" class="tab" data-tab="approvals" aria-selected="false" aria-controls="tab-approvals">Approvals</button>
     <button type="button" role="tab" id="null-tab-tasks" class="tab" data-tab="tasks" aria-selected="false" aria-controls="tab-tasks">Tasks (<span id="cTasks">0</span>)</button>
+    <button type="button" role="tab" id="null-tab-playbooks" class="tab" data-tab="playbooks" aria-selected="false" aria-controls="tab-playbooks">Playbooks</button>
+  </div>
+
+  <div id="tab-playbooks" role="tabpanel" aria-labelledby="null-tab-playbooks" hidden>
+    <div id="pbTicketPanel"><p class="cell-sub">Loading checklists.</p></div>
   </div>
 
   <div id="tab-details" role="tabpanel" aria-labelledby="null-tab-details">
@@ -1645,7 +1650,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       b.classList.toggle("active", on);
       b.setAttribute("aria-selected", on?"true":"false");
     });
-    ["details","activity","attachments","related","forms","approvals","tasks"].forEach(function(n){
+    ["details","activity","attachments","related","forms","approvals","tasks","playbooks"].forEach(function(n){
       var p = $("tab-"+n); if(p) p.hidden = (n!==name);
     });
   }
@@ -3656,6 +3661,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <script src="js/null-tickets.js"></script>
 
+<script src="js/null-playbooks.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   /* Ticket Detail shell render (see shell-contract.md section 6).
