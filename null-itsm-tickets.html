@@ -523,7 +523,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           tickets = data.tickets;
           /* "Normal" was a demo-only priority the backend never had;
              stored demo tickets carrying it read as Medium. */
-          tickets.forEach(function(t){ if(t.priority==="Normal") t.priority="Medium"; });
+          tickets.forEach(function(t){ if(t.priority==="Normal") t.priority="Medium"; normalizeTicketTimes(t); });
           if(typeof data.seq==="number") seq = data.seq;
           return;
         }
@@ -536,6 +536,53 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   })();
   var MINE = "J. McQuiller";
   function esc(v){ return String(v==null?"":v).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  /* Demo timestamps are stored as ISO instants. Older browser records
+     stored only the display words "Just now", which stayed frozen
+     forever; those records have no recoverable date, so they read
+     "Not recorded" instead of pretending they were just updated. */
+  function validIso(v){
+    var t = Date.parse(v || "");
+    return isNaN(t) ? null : new Date(t).toISOString();
+  }
+  function relTime(iso){
+    var valid = validIso(iso);
+    if(!valid) return "Not recorded";
+    var t = Date.parse(valid), diff = Date.now() - t;
+    if(diff < -5 * 60 * 1000){
+      return new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"}) + " (future)";
+    }
+    if(diff < 45 * 1000) return "Just now";
+    if(diff < 3600 * 1000) return Math.max(1, Math.floor(diff / 60000)) + "m ago";
+    if(diff < 86400 * 1000) return Math.floor(diff / 3600000) + "h ago";
+    if(diff < 7 * 86400 * 1000) return Math.floor(diff / 86400000) + "d ago";
+    return new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"});
+  }
+  function normalizeTicketTimes(t){
+    if(!t || t.uuid || t._raw) return t;
+    var activityTimes = (Array.isArray(t.activity) ? t.activity : [])
+      .map(function(a){ return validIso(a && a[2]); })
+      .filter(Boolean)
+      .sort();
+    var createdActivity = (Array.isArray(t.activity) ? t.activity : []).filter(function(a){
+      return a && (a[3] === "created" || /ticket created/i.test(String(a[0] || "")));
+    })[0];
+    t.createdAt = validIso(t.createdAt || t.created_at) ||
+      validIso(createdActivity && createdActivity[2]) || null;
+    t.updatedAt = validIso(t.updatedAt || t.updated_at) ||
+      activityTimes[activityTimes.length - 1] || t.createdAt || null;
+    if(t.createdAt && t.updatedAt && Date.parse(t.updatedAt) < Date.parse(t.createdAt)){
+      t.updatedAt = t.createdAt;
+    }
+    var source = String(t.req || "")
+      .replace(/\s*·\s*(just now|date not recorded|not recorded)\s*$/i, "")
+      .trim() || "Created in this browser";
+    var createdLabel = t.createdAt ? relTime(t.createdAt) : "date not recorded";
+    t.req = source + " · " + (createdLabel === "Just now" ? "just now" : createdLabel);
+    t.updated = relTime(t.updatedAt);
+    t.updatedSort = t.updatedAt ? -Date.parse(t.updatedAt) : Number.MAX_SAFE_INTEGER;
+    return t;
+  }
   var apiTruncated = false, apiCap = 0;
   var state = {tab:"all", q:"", priority:"", category:"", group:"", page:1, perPage:8, selected:{}};
   var TABS = [
@@ -558,6 +605,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   }
   function tabCount(key){ return tickets.filter(function(t){return inTab(t,key);}).length; }
   function filtered(){
+    if(!apiMode) tickets.forEach(normalizeTicketTimes);
     return tickets.filter(function(t){
       if(!inTab(t, state.tab)) return false;
       if(state.priority && t.priority!==state.priority) return false;
@@ -738,11 +786,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var gid = $("bulkGroup").value, tid = $("bulkTech").value;
     if(!gid && !tid){ toast("Choose a group or a technician first."); return; }
     if(!apiMode){
+      var assignedAt = new Date().toISOString();
       sel.forEach(function(t){
         if(gid) t.group = gid;
         if(tid) t.assignee = tid;
         t.activity = t.activity || [];
-        t.activity.push(["Bulk assignment" + (gid ? " to " + gid : "") + (tid ? ", assigned to " + tid : ""), MINE, "Just now"]);
+        t.activity.push(["Bulk assignment" + (gid ? " to " + gid : "") + (tid ? ", assigned to " + tid : ""), MINE, assignedAt]);
+        t.updatedAt = assignedAt;
+        normalizeTicketTimes(t);
       });
       save();
       state.selected = {};
@@ -805,17 +856,20 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(apiMode){ apiCreateTicket(e); return; }
     if(!$("fTitle").value.trim()){ var e1=$("newTicketError"); e1.textContent="Give the ticket a title."; e1.hidden=false; $("fTitle").setAttribute("aria-invalid","true"); $("fTitle").setAttribute("aria-describedby","newTicketError"); $("fTitle").focus(); return; }
     seq++;
+    var createdAt = new Date().toISOString();
     var t={
       id: $("fType").value+"-"+seq,
       title: $("fTitle").value.trim(),
-      req: "Created from Service Desk · just now",
+      req: "Created from Service Desk",
       category: $("fCategory").value, priority: $("fPriority").value,
       sla: $("fPriority").value==="High" ? "2h 00m" : "8h 00m", slaState:"warn",
       assignee: $("fGroup").value==="IT Operations" ? MINE : $("fGroup").value,
-      group: $("fGroup").value, updated:"Just now", updatedSort:0, status:"open",
+      group: $("fGroup").value, createdAt:createdAt, updatedAt:createdAt,
+      updated:"Just now", updatedSort:-Date.parse(createdAt), status:"open",
       desc: $("fDesc").value.trim() || "No description provided.",
-      activity:[["Ticket created","J. McQuiller","Just now"]]
+      activity:[["Ticket created","J. McQuiller",createdAt]]
     };
+    normalizeTicketTimes(t);
     tickets.unshift(t);
     save();
     state.tab="all"; state.page=1;

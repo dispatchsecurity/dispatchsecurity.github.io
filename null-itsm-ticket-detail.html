@@ -975,6 +975,67 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     }
   }
 
+
+  /* Demo timestamps are ISO instants. Legacy browser records that
+     stored only "Just now" have no recoverable date and must not keep
+     claiming the action just happened. */
+  function validIso(v){
+    var t = Date.parse(v || "");
+    return isNaN(t) ? null : new Date(t).toISOString();
+  }
+  function relTime(iso){
+    var valid = validIso(iso);
+    if(!valid) return "Not recorded";
+    var t = Date.parse(valid), diff = Date.now() - t;
+    if(diff < -5 * 60 * 1000){
+      return new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"}) + " (future)";
+    }
+    if(diff < 45 * 1000) return "Just now";
+    if(diff < 3600 * 1000) return Math.max(1, Math.floor(diff / 60000)) + "m ago";
+    if(diff < 86400 * 1000) return Math.floor(diff / 3600000) + "h ago";
+    if(diff < 7 * 86400 * 1000) return Math.floor(diff / 86400000) + "d ago";
+    return new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"});
+  }
+  function fmtTimeValue(v){
+    if(validIso(v)) return relTime(v);
+    if(!v || /^just now$/i.test(String(v).trim())) return "Date not recorded";
+    return String(v);
+  }
+  function reqDisplay(r){
+    var source = String((r && r.req) || "")
+      .replace(/\s*·\s*(just now|date not recorded|not recorded)\s*$/i, "")
+      .trim();
+    if(!source) return "—";
+    if(!/^Created from\b/i.test(source)) return source;
+    if(r && validIso(r.createdAt)){
+      var label = relTime(r.createdAt);
+      return source + " · " + (label === "Just now" ? "just now" : label);
+    }
+    return source + " · date not recorded";
+  }
+  function normalizeRecordTimes(r){
+    if(!r) return r;
+    var activityTimes = (Array.isArray(r.activity) ? r.activity : [])
+      .map(function(a){ return validIso(a && a[2]); })
+      .filter(Boolean)
+      .sort();
+    var createdActivity = (Array.isArray(r.activity) ? r.activity : []).filter(function(a){
+      return a && (a[3] === "created" || /\bcreated\b/i.test(String(a[0] || "")));
+    })[0];
+    r.createdAt = validIso(r.createdAt || r.created_at) ||
+      validIso(createdActivity && createdActivity[2]) || null;
+    r.updatedAt = validIso(r.updatedAt || r.updated_at) ||
+      activityTimes[activityTimes.length - 1] || r.createdAt || null;
+    if(r.createdAt && r.updatedAt && Date.parse(r.updatedAt) < Date.parse(r.createdAt)){
+      r.updatedAt = r.createdAt;
+    }
+    r.updated = relTime(r.updatedAt);
+    r.updatedSort = r.updatedAt ? -Date.parse(r.updatedAt) : Number.MAX_SAFE_INTEGER;
+    if(r.opened && /^just now$/i.test(String(r.opened).trim())){
+      r.opened = r.createdAt ? relTime(r.createdAt) : "Date not recorded";
+    }
+    return r;
+  }
   /* ---------- normalize ---------- */
   function inferKind(text){
     var x = String(text||"").toLowerCase();
@@ -998,7 +1059,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(!r.activity) r.activity = [];
     r.activity = r.activity.map(function(a){
       if(typeof a==="string") return [a, "System", "", "update"];
-      return [a[0], a[1], a[2], a[3] || inferKind(a[0]), a[4] || 0];
+      var when = validIso(a[2]) || (/^just now$/i.test(String(a[2] || "").trim()) ? "" : a[2]);
+      return [a[0], a[1], when, a[3] || inferKind(a[0]), a[4] || 0];
     });
     if(!r.attachments) r.attachments = [];
     if(!r.related) r.related = { assets:[], changes:[], problems:[] };
@@ -1009,6 +1071,13 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(!r.approvals) r.approvals = [];
     if(r.escalated !== null && typeof r.escalated !== "boolean") r.escalated = false;
     if(!r.tasks) r.tasks = [];
+    r.approvals.forEach(function(a){
+      if(a && /^just now$/i.test(String(a.at || "").trim())) a.at = "";
+    });
+    r.attachments.forEach(function(a){
+      if(a && /^just now$/i.test(String(a.at || "").trim())) a.at = "";
+    });
+    normalizeRecordTimes(r);
     return r;
   }
   if(rec) norm(rec);
@@ -1030,7 +1099,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     r.approvals.forEach(function(a){ if(a.decision === "pending") a.decision = "superseded"; });
     if(r.cab){
       if(!r.assignedApprovers || !r.assignedApprovers.length) r.assignedApprovers = [me()];
-      r.approvals.push({decision:"pending", by:r.assignedApprovers[0], at:"Just now", comment:"", round:r.approvalRound});
+      r.approvals.push({decision:"pending", by:r.assignedApprovers[0], at:new Date().toISOString(), comment:"", round:r.approvalRound});
     }
   }
 
@@ -1078,13 +1147,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(r.status==="Root Cause Identified" || r.status==="root_cause_identified" || r.status==="Workaround in Place" || r.status==="Known Error") return 1;
     return 0;
   }
-  function addActivity(text, kind){ rec.activity.push([text, me(), "Just now", kind]); save(); }  /* activity is stored oldest-first (chronological); display reverses it */
+  function addActivity(text, kind){ var at = new Date().toISOString(); rec.updatedAt = at; rec.updated = "Just now"; rec.updatedSort = -Date.parse(at); rec.activity.push([text, me(), at, kind]); save(); }  /* activity is stored oldest-first (chronological); display reverses it */
   function oldestTime(){
+    if(rec.createdAt) return relTime(rec.createdAt);
     if(!rec.activity.length) return "";
-    return rec.activity[0][2] || "";
+    return fmtTimeValue(rec.activity[0][2]);
   }
   function resolutionTime(){
-    for(var i=0;i<rec.activity.length;i++){ if(rec.activity[i][3]==="resolution") return rec.activity[i][2]; }
+    for(var i=0;i<rec.activity.length;i++){ if(rec.activity[i][3]==="resolution") return fmtTimeValue(rec.activity[i][2]); }
     return "";
   }
 
@@ -1178,7 +1248,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       $("detailsTitle").textContent = (labelType==="request" ? "Request Details" : "Ticket Details");
       $("detailsSub").textContent = "Record details for this " + (labelType==="request" ? "service request" : "incident") + ".";
       var kv = "";
-      kv += kvRow("Requester", esc(rec.req || "—"));
+      kv += kvRow("Requester", esc(reqDisplay(rec)));
       kv += kvRow("Department / Category", esc(rec.category || "—"));
       kv += kvRow("Type", esc(labelType==="request" ? "Service Request" : "Incident"));
       kv += kvRow("Group", esc(rec.group || "—"));
@@ -1190,7 +1260,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       if(rec.emailNote) kv += kvRow("Email intake", esc(rec.emailNote));
       if(rec.reviewNote) kv += kvRow("Review", esc(rec.reviewNote));
       kv += kvRow("Submitted", esc(oldestTime() || rec.updated || "—"));
-      kv += kvRow("Last updated", esc(rec.updated || "—"));
+      kv += kvRow("Last updated", esc(rec.updatedAt ? relTime(rec.updatedAt) : fmtTimeValue(rec.updated)));
       $("detailsKv").innerHTML = kv;
       $("dDesc").textContent = rec.desc || "No description was recorded for this ticket.";
     } else if(shape==="change"){
@@ -1215,7 +1285,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       kv3 += kvRow("Status", esc(statusLabel(rec)));
       kv3 += kvRow("Related incidents", String(rec.incidents != null ? rec.incidents : 0));
       kv3 += kvRow("Assigned", esc(rec.assignee || "Unassigned"));
-      kv3 += kvRow("Opened", esc(rec.opened || "—"));
+      kv3 += kvRow("Opened", esc(rec.createdAt ? relTime(rec.createdAt) : fmtTimeValue(rec.opened)));
       kv3 += kvRow("Known error", rec.knownErrorCode ? "Yes: " + esc(rec.knownErrorCode) : (rec.status==="Known Error" ? "Yes — recorded as a known error" : "No"));
       kv3 += kvRow("Root cause", rec.rootCause ? esc(rec.rootCause) : ((rec.status==="Root Cause Identified" || rec.status==="root_cause_identified") ? "Identified — see the activity timeline" : (isResolved(rec) ? "Resolved" : "Not yet recorded — under investigation")));
       if(rec.workaround) kv3 += kvRow("Workaround", esc(rec.workaround));
@@ -1343,7 +1413,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
               ? '<button type="button" class="btn-ghost" data-delete-attachment="' + esc(a.id) + '" data-attachment-name="' + esc(a.name) + '">Delete</button>'
               : "") + '</span>';
         }
-        return '<div class="d-att"><span class="nm">' + esc(a.name) + '</span><span class="meta">' + esc(a.type || "file") + ' &middot; ' + esc(fmtSize(a.size)) + ' &middot; recorded by ' + esc(a.by) + ' &middot; ' + esc(a.at) + '</span>' + actions + '</div>';
+        return '<div class="d-att"><span class="nm">' + esc(a.name) + '</span><span class="meta">' + esc(a.type || "file") + ' &middot; ' + esc(fmtSize(a.size)) + ' &middot; recorded by ' + esc(a.by) + ' &middot; ' + esc(fmtTimeValue(a.at)) + '</span>' + actions + '</div>';
       }).join("");
     }
 
@@ -1406,7 +1476,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     entries = entries.slice().reverse(); /* stored oldest-first; show newest first */
     ul.innerHTML = entries.map(function(a){
       var kind = a[3] || "update";
-      return '<li><span class="tk ' + esc(kind) + '">' + esc(kind) + '</span><div><div class="tx">' + esc(a[0]) + '</div><div class="who">' + esc(a[1]) + ' &middot; ' + esc(a[2] || "") + '</div></div></li>';
+      return '<li><span class="tk ' + esc(kind) + '">' + esc(kind) + '</span><div><div class="tx">' + esc(a[0]) + '</div><div class="who">' + esc(a[1]) + ' &middot; ' + esc(fmtTimeValue(a[2])) + '</div></div></li>';
     }).join("");
   }
 
@@ -1426,7 +1496,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(rows.length){
       h += rows.map(function(ap){
         var label = ap.decision === "approved" ? "Approved" : ap.decision === "rejected" ? "Rejected" : ap.decision === "superseded" ? "Superseded" : "Pending";
-        return '<div class="d-row"><span>' + esc(label) + ' by ' + esc(ap.by) + '</span><span class="dim">' + esc(ap.at) + (ap.comment ? ' · ' + esc(ap.comment) : '') + '</span></div>';
+        return '<div class="d-row"><span>' + esc(label) + ' by ' + esc(ap.by) + '</span><span class="dim">' + esc(fmtTimeValue(ap.at)) + (ap.comment ? ' · ' + esc(ap.comment) : '') + '</span></div>';
       }).join("");
     }
     if(shape==="change" && rec.cab){
@@ -1461,9 +1531,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       var c = $("apprComment") ? $("apprComment").value.trim() : "";
       var pending = demoPendingApproval(rec);
       if(pending){
-        pending.decision = "approved"; pending.at = "Just now"; pending.comment = c;
+        pending.decision = "approved"; pending.at = new Date().toISOString(); pending.comment = c;
       } else {
-        rec.approvals.push({ decision:"approved", by:me(), at:"Just now", comment:c, round:demoApprovalRound(rec) });
+        rec.approvals.push({ decision:"approved", by:me(), at:new Date().toISOString(), comment:c, round:demoApprovalRound(rec) });
       }
       if(demoApprovalsReceived(rec) >= (rec.approvalQuorum || 1)){
         rec.status = "approved";
@@ -1480,9 +1550,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       var c = $("apprComment") ? $("apprComment").value.trim() : "";
       var pending = demoPendingApproval(rec);
       if(pending){
-        pending.decision = "rejected"; pending.at = "Just now"; pending.comment = c;
+        pending.decision = "rejected"; pending.at = new Date().toISOString(); pending.comment = c;
       } else {
-        rec.approvals.push({ decision:"rejected", by:me(), at:"Just now", comment:c, round:demoApprovalRound(rec) });
+        rec.approvals.push({ decision:"rejected", by:me(), at:new Date().toISOString(), comment:c, round:demoApprovalRound(rec) });
       }
       rec.approvals.forEach(function(row){ if(row.decision === "pending") row.decision = "superseded"; });
       /* A rejection sends the change back to draft for rework, the
@@ -1587,9 +1657,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       }
       var pendingRow = demoPendingApproval(rec);
       if(pendingRow){
-        pendingRow.decision = "rejected"; pendingRow.at = "Just now"; pendingRow.comment = c;
+        pendingRow.decision = "rejected"; pendingRow.at = new Date().toISOString(); pendingRow.comment = c;
       } else {
-        rec.approvals.push({ decision:"rejected", by:me(), at:"Just now", comment:c, round:demoApprovalRound(rec) });
+        rec.approvals.push({ decision:"rejected", by:me(), at:new Date().toISOString(), comment:c, round:demoApprovalRound(rec) });
       }
       rec.approvals.forEach(function(row){ if(row.decision === "pending") row.decision = "superseded"; });
       rec.status = "draft";
@@ -2314,7 +2384,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         rec.assignedApprovers = rec.cab ? [me()] : [];
         if(rec.cab && rec.status === "pending" && !demoPendingApproval(rec) && demoApprovalsReceived(rec) < quorum){
           if(!rec.approvals) rec.approvals = [];
-          rec.approvals.push({decision:"pending", by:me(), at:"Just now", comment:"", round:demoApprovalRound(rec)});
+          rec.approvals.push({decision:"pending", by:me(), at:new Date().toISOString(), comment:"", round:demoApprovalRound(rec)});
         }
       }
       var hadStructuredWhen = !!(whenVal || winStartVal || winEndVal);
@@ -2464,7 +2534,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   /* ---------- attachments ---------- */
   function recordFile(f){
     if(!f) return;
-    rec.attachments.push({ name:f.name, size:f.size, type:f.type||"file", at:"Just now", by:me() });
+    rec.attachments.push({ name:f.name, size:f.size, type:f.type||"file", at:new Date().toISOString(), by:me() });
     addActivity("Attachment recorded: " + f.name + " (" + fmtSize(f.size) + ") by " + me() + ". File content is not stored.", "attachment");
     render();
     toast("Attachment recorded by name in this browser only. File content is not stored.");
@@ -2572,7 +2642,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     rec = {
       id: t.number, title: t.title, category: m.category, priority: m.priority,
       sla: m.sla, slaState: m.slaState, assignee: m.assignee, group: m.group,
-      status: m.status, desc: t.description || "", updated: m.updated,
+      status: m.status, desc: t.description || "", updated: m.updated, createdAt: t.created_at, updatedAt: t.updated_at,
       req: m.requesterName, source: m.source, sourceKey: m.sourceKey,
       requestType: (t.request_type === "service_request" ? "Service Request" : t.request_type === "problem" ? "Problem" : "Incident"),
       impact: t.impact || "", urgency: t.urgency || "",
@@ -2914,7 +2984,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       status: String(p.status || "open").toLowerCase(),
       desc: p.description || "", incidents: "—",
       assignee: p.assignee_id ? window.NULLTickets.displayName(p.assignee_id) : "Unassigned",
-      opened: window.NULLTickets.relTime(p.created_at),
+      opened: window.NULLTickets.relTime(p.created_at), createdAt: p.created_at, updatedAt: p.updated_at,
       updated: window.NULLTickets.relTime(p.updated_at),
       rootCause: p.root_cause || "", workaround: p.workaround || "",
       knownErrorCode: ke ? ke.code : "",
@@ -2960,7 +3030,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       risk: window.NULLTickets.cap(String(c.risk || "medium").toLowerCase()),
       type: window.NULLTickets.cap(String(c.type || "normal").toLowerCase()),
       status: st,
-      desc: c.description || "",
+      desc: c.description || "", createdAt: c.created_at, updatedAt: c.updated_at,
       when: apiChangeWindow(c),
       cab: true,
       cabLabel: st === "pending_approval" ? ("Decision pending: " + progress) : (latest && latest.status === "approved" ? ("Approved: " + progress) : ("Required: " + progress)),
