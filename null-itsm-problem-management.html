@@ -567,6 +567,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         </div>
       </section>
 
+      <section class="panel table-panel prq-panel" id="problemRemediationQueue" aria-label="Problem remediation queue"><div class="panel-head"><div><h3>Remediation Queue</h3><p>Open remediation plan items across all problems by due state, overdue first. Nothing is completed, reassigned, or notified here.</p></div></div><div id="problemRemediationQueueBody" role="status" aria-live="polite"><p class="prq-state">Loading problem remediation queue…</p></div></section>
+
       <!-- Problems table -->
       <section class="panel table-panel" id="problems">
         <div class="panel-head">
@@ -1408,6 +1410,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-problem-remediation.js"></script>
+<script src="js/null-problem-remediation-queue.js"></script>
 
 <script src="js/null-shell.js"></script>
 <script>

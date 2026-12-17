@@ -537,6 +537,10 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
       <section class="eth-panel" id="enrollmentTokenHygiene" aria-label="Enrollment token hygiene summary"><h2>Enrollment Token Hygiene</h2><p class="eth-copy">Enrollment token counts by state and expiry bucket, with active token ages. Token values and hashes are never shown, and nothing is revoked or rotated here.</p><div id="enrollmentTokenHygieneBody" role="status" aria-live="polite"><p class="eth-state">Loading enrollment token hygiene summary…</p></div></section>
 
+      <section class="avs-panel" id="agentVersionSummary" aria-label="Agent version distribution summary"><h2>Agent Versions</h2><p class="avs-copy">Agent versions exactly as endpoints last reported them, with denominators. Unknown version is separate and never assumed current; no outdated verdict or minimum-version gate is computed.</p><div id="agentVersionSummaryBody" role="status" aria-live="polite"><p class="avs-state">Loading agent version summary…</p></div></section>
+
+      <section class="iaa-panel" id="inventoryAlertAging" aria-label="Inventory alert aging queue"><h2>Inventory Alert Aging</h2><p class="iaa-copy">Unresolved persisted inventory alerts, oldest first recorded first, with age buckets. Nothing is acknowledged, resolved, notified, or escalated here.</p><div id="inventoryAlertAgingBody" role="status" aria-live="polite"><p class="iaa-state">Loading inventory alert aging queue…</p></div></section>
+
       <section class="bd-panel" id="browserInventory" aria-label="Browser inventory">
         <h2>Browser Inventory</h2>
         <p class="bd-copy">Known browsers detected in the latest software inventory each agent collected, with the version exactly as collected. This is inventory only: NULL does not restrict browsers, manage extensions, or filter web traffic, and no enforcement is claimed. Endpoints with no inventory, or an empty software list, are counted as unknown, never as having no browsers.</p>
@@ -867,7 +871,7 @@ function renderAlerts(){
     window.NULLInventoryAlerts.renderStrip({denied: apiListDenied});
     return;
   }
-  host.innerHTML='<div class="alert" role="status">Loading inventory alerts from the server\u2026</div>';
+  host.innerHTML='<div class="alert" role="status">Loading inventory alerts from the server…</div>';
 }
 
 /* ---- table state ---- */
@@ -1811,6 +1815,8 @@ var epBootTries = 0;
 <script src="js/null-dex-trend.js"></script>
 <script src="js/null-dex-attention.js"></script>
 <script src="js/null-enrollment-token-hygiene.js"></script>
+<script src="js/null-agent-version-summary.js"></script>
+<script src="js/null-inventory-alert-aging.js"></script>
     <script src="js/null-shell.js"></script>
 <script>
   /* Endpoints shell render (see shell-contract.md section 6).
