@@ -451,7 +451,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       </section>
 
       <div class="foot-note"><span>NULL ITSM — Service Desk</span><span>Tickets · Incidents · Requests · Changes</span></div>
-    </main>
+          <section class="panel table-panel eia-panel" id="emailIntakeAging" aria-label="Email Intake Aging Queue"><div class="panel-head"><div><h3>Email Intake Aging Queue</h3><p>Inbound recorded messages with no ticket recorded, oldest first. Nothing is converted, replied to, or classified here.</p></div></div><div id="emailIntakeAgingBody" role="status" aria-live="polite"><p class="eia-state">Loading email intake aging queue…</p></div></section>
+</main>
 
 
 <!-- ================= NEW TICKET MODAL ================= -->
@@ -1034,6 +1035,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-email-intake-aging.js"></script>
 <script src="js/null-ticket-board.js"></script>
 
 <script src="js/null-shell.js"></script>

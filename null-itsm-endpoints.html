@@ -605,7 +605,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       <div id="tableArea" role="tabpanel"></div>
 
       <div class="foot-note"><span>NULL ITSM · IT Operations — Endpoints</span><span>Screen 04 / Endpoints</span></div>
-    </main>
+          <section class="panel table-panel dps-panel" id="devicePolicyState" aria-label="Device Policy State"><div class="panel-head"><div><h3>Device Policy State</h3><p>Recorded device policies by status, applying policies by age, endpoints with no policy counted. Nothing is applied or enforced here.</p></div></div><div id="devicePolicyStateBody" role="status" aria-live="polite"><p class="dps-state">Loading device policy state summary…</p></div></section>
+</main>
 
 <div id="modalRoot"></div>
 
@@ -1805,6 +1806,7 @@ var epBootTries = 0;
 
 
 <script src="js/null-tickets.js"></script>
+<script src="js/null-device-policy-state.js"></script>
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-inventory-alerts.js"></script>
 <script src="js/null-browser-dex.js"></script>
