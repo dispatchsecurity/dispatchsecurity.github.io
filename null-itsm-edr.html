@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* NULL-THEME-BOOT */
+(function () {
+  try {
+    var stored = window.localStorage.getItem('null-itsm-theme');
+    var choice = stored === 'dark' || stored === 'system' ? stored : 'light';
+    var dark = choice === 'dark' ||
+      (choice === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var el = document.documentElement;
+    el.setAttribute('data-theme', dark ? 'dark' : 'light');
+    el.setAttribute('data-theme-choice', choice);
+  } catch (e) { /* storage unavailable: light default, page CSS applies */ }
+})();
+</script>
+<meta charset="utf-8" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#97ba9c" />
+<link rel="icon" href="icons/icon-192.png" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>NULL ITSM: EDR</title>
+<link rel="stylesheet" href="css/null-fonts.css" />
+<link rel="stylesheet" href="css/null-shell.css" />
+<style>
+  /* EDR workspace styles. Shell tokens only, original NULL palette:
+     Jade primary, Sakura soft secondary, Pearl sidebar, Gold sparing
+     highlight, Vermilion status only. */
+  body { font-family: var(--sans); }
+  #null-page-content { font-family: var(--sans); }
+  .edr-wrap { max-width: 1180px; }
+  .edr-head { padding: 6px 0 18px; border-bottom: 1px solid var(--line); }
+  .edr-eyebrow { font-size: 11px; letter-spacing: .02em; font-weight: 700; text-transform: uppercase; color: var(--ink2); }
+  h1.edr-title { font-family: var(--serif); font-weight: 700; font-size: 20px; line-height: .98; margin: 8px 0; }
+  .edr-subtitle { font-size: 14.5px; color: var(--ink2); max-width: 760px; line-height: 1.5; margin: 0; }
+  .edr-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  .edr-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600; color: var(--ink2); }
+  .edr-pill .live { width: 7px; height: 7px; border-radius: 99px; background: var(--jade); flex: none; }
+  .edr-head-actions { margin-left: auto; display: flex; gap: 8px; }
+  .edr-banner { border-radius: 6px; padding: 12px 16px; font-size: 13.5px; line-height: 1.5; border: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--card)); color: var(--ink); margin: 16px 0 0; }
+  .edr-panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin: 14px 0 0; }
+  .edr-panel-head { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+  .edr-panel-head h2, .edr-panel-head h3 { font-family: var(--serif); margin: 0; font-size: 15px; font-weight: 700; }
+  .edr-panel-head p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; max-width: 820px; }
+  .edr-panel-body { padding: 14px 18px 16px; }
+  .edr-state { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .edr-copy { margin: 0 0 10px; color: var(--ink2); font-size: 13px; line-height: 1.55; max-width: 920px; }
+  .edr-list { margin: 4px 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--ink2); }
+  .edr-tablewrap { overflow-x: auto; margin: 0 0 10px; }
+  .edr-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  .edr-table th { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .02em; }
+  .edr-table td { padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink2); overflow-wrap: anywhere; }
+  .edr-table .nowrap, .nowrap { white-space: nowrap; }
+  .edr-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 0 0 12px; }
+  .edr-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink2); }
+  .edr-form input, .edr-form select, .edr-detection select, .edr-note-label input {
+    border: 1px solid var(--line2); border-radius: 6px; background: var(--field, var(--card));
+    color: var(--ink); padding: 7px 9px; font-size: 13px; font-family: var(--sans);
+  }
+  .edr-detection { border: 1px solid var(--line); border-left: 3px solid var(--sakura, #e4aebb); border-radius: 6px; padding: 12px 14px; margin: 0 0 10px; }
+  .edr-detection h4 { margin: 0 0 6px; font-size: 14px; }
+  .edr-detection h5 { margin: 10px 0 4px; font-size: 12.5px; }
+  .edr-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; font-size: 12.5px; }
+  .edr-note-label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink2); margin: 8px 0; max-width: 520px; }
+  .edr-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 18px 0 8px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body data-requires-auth>
+<div id="null-shell-root"></div>
+
+<main id="null-page-content" hidden>
+  <div class="edr-wrap">
+    <div class="edr-head">
+      <div class="edr-eyebrow">Endpoint Security</div>
+      <h1 class="edr-title">EDR</h1>
+      <p class="edr-subtitle">Observe-only telemetry and investigation: recorded process, network, and scoped file activity from NULL agents, collector coverage and gaps, threat hunting, and deterministic detections linked to the exact events that matched.</p>
+      <div class="edr-meta">
+        <span class="edr-pill"><span class="live" aria-hidden="true"></span><span id="edrModePill">Loading EDR workspace...</span></span>
+        <span class="edr-pill">Phase 1: observe only</span>
+        <span class="edr-pill">15 second snapshot polling</span>
+        <span class="edr-head-actions"><button type="button" class="null-btn-ghost" id="edrRefresh">Refresh</button></span>
+      </div>
+    </div>
+
+    <div class="edr-banner" role="note">
+      <b>Observe only.</b> This workspace records and investigates. It does not kill processes,
+      quarantine files, isolate endpoints, prevent execution, or provide antivirus protection,
+      and it never gives an endpoint a clean verdict. Snapshot polling every 15 seconds can miss
+      short-lived processes, connections, and file changes, and directory polling can miss file
+      changes between polls. No matching event means no matching event was recorded.
+      Command lines, usernames, file contents, keystrokes, screenshots, browser history, DNS
+      contents, and network payloads are not collected.
+    </div>
+
+    <section class="edr-panel" aria-label="EDR coverage">
+      <div class="edr-panel-head">
+        <h2>Coverage</h2>
+        <p>Endpoints reporting, stale, never reported, with gaps, or with collector failures, counted apart, with retention state. Never-reported is never healthy and never clean.</p>
+      </div>
+      <div class="edr-panel-body" id="edrCoverageBody" role="status" aria-live="polite">
+        <p class="edr-state">Loading EDR coverage...</p>
+      </div>
+    </section>
+
+    <section class="edr-panel" aria-label="EDR detections">
+      <div class="edr-panel-head">
+        <h2>Detections</h2>
+        <p>Deterministic rule matches linked to exact events, with rule version, coverage, and limitations. A detection creates no incident, pages nobody, and acts on nothing by itself. Status changes and notes need edr:manage.</p>
+      </div>
+      <div class="edr-panel-body">
+        <div class="edr-form">
+          <label>Status
+            <select id="edrDetectionStatus">
+              <option value="">All statuses</option>
+              <option value="open" selected>Open</option>
+              <option value="acknowledged">Acknowledged</option>
+              <option value="resolved">Resolved</option>
+              <option value="false_positive">False positive</option>
+            </select>
+          </label>
+          <button type="button" class="null-btn-ghost" id="edrDetectionsRun">Load detections</button>
+        </div>
+        <div id="edrDetectionsBody" role="status" aria-live="polite">
+          <p class="edr-state">Loading detections...</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="edr-panel" aria-label="EDR hunt">
+      <div class="edr-panel-head">
+        <h2>Hunt</h2>
+        <p>Filter recorded events by type, process, path, hash, remote address and port, and time. Totals and truncation are disclosed. Reads are permission gated with edr:read and audited.</p>
+      </div>
+      <div class="edr-panel-body">
+        <div class="edr-form">
+          <label>Event type
+            <select id="edrHuntType">
+              <option value="">All types</option>
+              <option value="process_started">Process started</option>
+              <option value="process_stopped">Process stopped</option>
+              <option value="network_connected">Network connected</option>
+              <option value="network_disconnected">Network disconnected</option>
+              <option value="network_listening">Network listening</option>
+              <option value="network_closed">Network closed</option>
+              <option value="file_created">File created</option>
+              <option value="file_modified">File modified</option>
+              <option value="file_renamed">File renamed</option>
+              <option value="file_deleted">File deleted</option>
+              <option value="collector_started">Collector started</option>
+              <option value="collector_stopped">Collector stopped</option>
+              <option value="collector_failure">Collector failure</option>
+              <option value="collector_gap">Collector gap</option>
+              <option value="collector_recovered">Collector recovered</option>
+              <option value="collector_spool_pressure">Spool pressure</option>
+              <option value="collector_upload_failure">Upload failure</option>
+            </select>
+          </label>
+          <label>Process name <input type="text" id="edrHuntProcess" maxlength="255" placeholder="contains"></label>
+          <label>Executable path <input type="text" id="edrHuntPath" maxlength="512" placeholder="contains"></label>
+          <label>SHA-256 <input type="text" id="edrHuntHash" maxlength="64" placeholder="64 hex"></label>
+          <label>Remote address <input type="text" id="edrHuntRemote" maxlength="45" placeholder="exact IP"></label>
+          <label>Remote port <input type="number" id="edrHuntPort" min="0" max="65535"></label>
+          <label>From <input type="datetime-local" id="edrHuntFrom"></label>
+          <label>To <input type="datetime-local" id="edrHuntTo"></label>
+          <button type="button" class="null-btn-ghost" id="edrHuntRun">Hunt</button>
+        </div>
+        <div id="edrHuntBody" role="status" aria-live="polite">
+          <p class="edr-state">Loading recorded events...</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="edr-panel" aria-label="Endpoint timeline and process view">
+      <div class="edr-panel-head">
+        <h2>Endpoint Timeline and Process</h2>
+        <p>One endpoint in time order, plus recorded parent and child relationships, attributed network connections, and file events in the same window for one PID. Gaps stay gaps: nothing is backfilled or invented.</p>
+      </div>
+      <div class="edr-panel-body">
+        <div class="edr-form">
+          <label>Endpoint <select id="edrEndpointSelect"></select></label>
+          <button type="button" class="null-btn-ghost" id="edrTimelineRun">Load timeline</button>
+          <label>PID <input type="number" id="edrProcessPid" min="0" placeholder="recorded pid"></label>
+          <button type="button" class="null-btn-ghost" id="edrProcessRun">Process view</button>
+        </div>
+        <div id="edrTimelineBody" role="status" aria-live="polite">
+          <p class="edr-state">Loading endpoint timeline...</p>
+        </div>
+        <div id="edrProcessBody" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="edr-panel" aria-label="EDR rules">
+      <div class="edr-panel-head">
+        <h2>Detection Rules</h2>
+        <p>Versioned deterministic rules only. No composite score and no machine-learning claim. MITRE ATT&amp;CK technique appears only when a rule declares it. Response actions are reserved for Phase 2 and are not executable here.</p>
+      </div>
+      <div class="edr-panel-body" id="edrRulesBody" role="status" aria-live="polite">
+        <p class="edr-state">Loading rules...</p>
+      </div>
+    </section>
+
+    <footer class="edr-foot">
+      <span>NULL: Endpoint Security</span>
+      <span>Observe only · Coverage before conclusions · No clean verdicts</span>
+    </footer>
+  </div>
+</main>
+
+<script src="js/auth.js"></script>
+<script src="js/null-api.js"></script>
+<script src="js/null-tickets.js"></script>
+<script src="js/null-shell.js"></script>
+<script>
+  (function () {
+    var userName = 'Jamiah McQuiller';
+    try {
+      var raw = sessionStorage.getItem('null-itsm-session');
+      var sess = raw ? JSON.parse(raw) : null;
+      if (sess && sess.user) userName = String(sess.user);
+    } catch (e) {}
+    window.NullShell.render({
+      activeModule: 'endpoints',
+      orgName: 'NULL Release Test',
+      userName: userName,
+      userRole: 'Service Desk Technician',
+      sidebar: [
+        { section: 'Endpoints', items: [
+          { label: 'Endpoints', href: 'null-itsm-endpoints.html' },
+          { label: 'EDR (observe only)', href: 'null-itsm-edr.html', active: true },
+          { label: 'Patching', href: 'null-itsm-patching.html' },
+          { label: 'Vulnerabilities', href: 'null-itsm-vulnerabilities.html' }
+        ] }
+      ],
+      searchPlaceholder: 'Search endpoints, processes, or detections...'
+    });
+  })();
+</script>
+<script src="js/null-edr.js"></script>
+<script src="js/null-pwa.js"></script>
+</body>
+</html>
