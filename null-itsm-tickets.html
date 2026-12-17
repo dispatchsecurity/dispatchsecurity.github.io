@@ -428,7 +428,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <table>
           <thead><tr>
             <th scope="col" style="width:34px"><span class="sr" style="position:absolute;left:-9999px">Select</span></th>
-            <th scope="col">#</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Priority</th><th scope="col">SLA</th><th scope="col">Assignee</th><th scope="col">Updated</th>
+            <th scope="col">#</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Priority</th><th scope="col">Age</th><th scope="col">SLA</th><th scope="col">Assignee</th><th scope="col">Updated</th>
           </tr></thead>
           <tbody id="tbody"></tbody>
         </table>
@@ -445,7 +445,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
       <section class="tb-panel" id="ticketBoard" aria-label="Incident task board">
         <h2>Incident Task Board</h2>
-        <p class="tb-copy">The tickets visible to you, grouped by the existing statuses: Open, In Progress, Pending, Resolved, and Closed. There is no On Hold status in NULL, so there is no On Hold column. Cards link to ticket detail, and Move uses the existing status transition with its permission and visibility rules; a failed move is reported here and the card stays put.</p>
+        <p class="tb-copy">The tickets visible to you, grouped by status: Open, In Progress, Pending, On Hold, Resolved, and Closed. Ticket age runs from the recorded creation time and pauses while a ticket is on hold. Cards link to ticket detail, and Move uses the existing status transition with its permission and visibility rules; a failed move is reported here and the card stays put.</p>
         <p class="tb-msg" id="ticketBoardMsg" aria-live="polite" hidden></p>
         <div id="ticketBoardBody" role="status" aria-live="polite"><p class="tb-state">Loading ticket board…</p></div>
       </section>
@@ -558,6 +558,53 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(diff < 7 * 86400 * 1000) return Math.floor(diff / 86400000) + "d ago";
     return new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"});
   }
+
+  function fmtDateTime(iso){
+    var valid = validIso(iso);
+    if(!valid) return "Date not recorded";
+    return new Date(valid).toLocaleString(undefined, {
+      month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"
+    });
+  }
+  function fmtDuration(ms){
+    if(ms == null || isNaN(ms)) return "Not recorded";
+    var minutes = Math.max(0, Math.floor(ms / 60000));
+    if(minutes < 1) return "<1m";
+    if(minutes < 60) return minutes + "m";
+    var hours = Math.floor(minutes / 60), mins = minutes % 60;
+    if(hours < 24) return hours + "h" + (mins ? " " + String(mins).padStart(2,"0") + "m" : "");
+    var days = Math.floor(hours / 24), remHours = hours % 24;
+    return days + "d" + (remHours ? " " + remHours + "h" : "");
+  }
+  function parseSlaTargetMs(t){
+    if(typeof t.slaTargetMs === "number" && t.slaTargetMs > 0) return t.slaTargetMs;
+    var m = String(t.sla || "").match(/(\d+)\s*h(?:\s*(\d+)\s*m)?/i);
+    if(m) return (Number(m[1]) * 60 + Number(m[2] || 0)) * 60000;
+    if(t.priority === "Critical" || t.priority === "High") return 2 * 3600000;
+    if(t.priority) return 8 * 3600000;
+    return null;
+  }
+  function computeTicketAge(t, nowMs){
+    var created = validIso(t.createdAt || t.created_at || t.created);
+    if(!created) return null;
+    var raw = t._raw || {};
+    var resolved = validIso(t.resolvedAt || t.resolved_at || raw.resolved_at);
+    var end = (["resolved","closed"].indexOf(t.status) !== -1 && resolved)
+      ? Date.parse(resolved) : (nowMs || Date.now());
+    var holdTotal = Number(t.holdTotalMs || raw.hold_total_ms || 0);
+    if(!isFinite(holdTotal) || holdTotal < 0) holdTotal = 0;
+    var holdStarted = validIso(t.holdStartedAt || t.hold_started_at || raw.hold_started_at);
+    var currentHold = (t.status === "on_hold" && holdStarted)
+      ? Math.max(0, end - Date.parse(holdStarted)) : 0;
+    if(t.status === "on_hold" && !holdStarted) return null;
+    return Math.max(0, end - Date.parse(created) - holdTotal - currentHold);
+  }
+  function ageHtml(t){
+    var age = (typeof t.ageMs === "number") ? t.ageMs : computeTicketAge(t);
+    if(age == null) return '<span class="sla none">Not recorded</span>';
+    var suffix = t.status === "on_hold" ? ' <span class="dim">(paused)</span>' : "";
+    return '<span class="age">' + esc(fmtDuration(age)) + suffix + '</span>';
+  }
   function normalizeTicketTimes(t){
     if(!t || t.uuid || t._raw) return t;
     var activityTimes = (Array.isArray(t.activity) ? t.activity : [])
@@ -577,8 +624,21 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     var source = String(t.req || "")
       .replace(/\s*·\s*(just now|date not recorded|not recorded)\s*$/i, "")
       .trim() || "Created in this browser";
-    var createdLabel = t.createdAt ? relTime(t.createdAt) : "date not recorded";
-    t.req = source + " · " + (createdLabel === "Just now" ? "just now" : createdLabel);
+    t.req = source + " · " + fmtDateTime(t.createdAt);
+    t.holdStartedAt = validIso(t.holdStartedAt || t.hold_started_at);
+    t.holdTotalMs = (typeof t.holdTotalMs === "number" && t.holdTotalMs >= 0) ? t.holdTotalMs : 0;
+    var resolutionActivity = (Array.isArray(t.activity) ? t.activity : []).filter(function(a){
+      return a && a[3] === "resolution";
+    })[0];
+    t.resolvedAt = validIso(t.resolvedAt || t.resolved_at) ||
+      validIso(resolutionActivity && resolutionActivity[2]);
+    t.slaTargetMs = parseSlaTargetMs(t);
+    t.ageMs = computeTicketAge(t);
+    t.slaRemainingMs = (t.ageMs == null || !t.slaTargetMs) ? null : t.slaTargetMs - t.ageMs;
+    if(["resolved","closed"].indexOf(t.status) !== -1) t.slaState = "";
+    else if(t.slaRemainingMs != null && t.slaRemainingMs <= 0) t.slaState = "breached";
+    else if(t.slaRemainingMs != null && t.slaRemainingMs <= 4 * 3600000) t.slaState = "warn";
+    else if(t.ageMs != null) t.slaState = "";
     t.updated = relTime(t.updatedAt);
     t.updatedSort = t.updatedAt ? -Date.parse(t.updatedAt) : Number.MAX_SAFE_INTEGER;
     return t;
@@ -592,10 +652,10 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     {key:"pending", label:"Pending"},
     {key:"resolved", label:"Resolved"},
     {key:"closed", label:"Closed"},
-    {key:"on_hold", label:"On Hold", disabled:true, title:"On Hold is not a ticket status in NULL yet, so no ticket can be on hold"},
+    {key:"on_hold", label:"On Hold", title:"Age and SLA pause while on hold"},
     {key:"breached", label:"Breached", danger:true}
   ];
-  function isBreached(t){ return t.slaState==="breached" && ["resolved","closed","on_hold"].indexOf(t.status)===-1; }
+  function isBreached(t){ return t.slaState==="breached" && ["resolved","closed"].indexOf(t.status)===-1; }
   function inTab(t, key){
     if(key==="all") return true;
     if(key==="mine") return (t._mine===true || t.assignee===MINE) && ["resolved","closed"].indexOf(t.status)===-1;
@@ -633,6 +693,18 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     return '<span class="pill '+m[1]+'"'+style+'>'+m[0]+'</span>';
   }
   function slaHtml(t){
+    if(!apiMode && t.slaRemainingMs != null){
+      var paused = t.status === "on_hold" ? " (paused)" : "";
+      if(t.slaRemainingMs <= 0 && ["resolved","closed"].indexOf(t.status) === -1){
+        return '<span class="sla breached">◷ Breached ' + esc(fmtDuration(-t.slaRemainingMs)) + ' ago' + paused + '</span>';
+      }
+      if(["resolved","closed"].indexOf(t.status) !== -1){
+        return '<span class="sla '+(t.slaRemainingMs < 0 ? "breached" : "ok")+'">◷ ' +
+          (t.slaRemainingMs < 0 ? "Breached by " + esc(fmtDuration(-t.slaRemainingMs)) : esc(fmtDuration(t.slaRemainingMs)) + " to spare") + '</span>';
+      }
+      return '<span class="sla '+(t.slaState==="warn"?"":"ok")+'"><span class="clock">◷</span> ' +
+        esc(fmtDuration(t.slaRemainingMs)) + ' left' + paused + '</span>';
+    }
     if(t.slaState==="breached") return '<span class="sla breached">◷ Breached</span>';
     if(t.sla==="—") return '<span class="sla none">—</span>';
     return '<span class="sla '+(t.slaState==="warn"?"":"ok")+'"><span class="clock">◷</span> '+esc(t.sla)+'</span>';
@@ -659,6 +731,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         +'<td class="title" data-label="Title">'+esc(t.title)+' '+statusPill(t)+'<span class="req">'+esc(t.req)+'</span></td>'
         +'<td class="cat" data-label="Category">'+esc(t.category)+'</td>'
         +'<td data-label="Priority">'+pill(t.priority)+'</td>'
+        +'<td data-label="Age">'+ageHtml(t)+'</td>'
         +'<td data-label="SLA">'+slaHtml(t)+'</td>'
         +'<td class="assignee" data-label="Assignee">'+esc(t.assignee)+'</td>'
         +'<td class="updated" data-label="Updated">'+esc(t.updated)+'</td></tr>';
@@ -864,7 +937,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       category: $("fCategory").value, priority: $("fPriority").value,
       sla: $("fPriority").value==="High" ? "2h 00m" : "8h 00m", slaState:"warn",
       assignee: $("fGroup").value==="IT Operations" ? MINE : $("fGroup").value,
-      group: $("fGroup").value, createdAt:createdAt, updatedAt:createdAt,
+      group: $("fGroup").value, createdAt:createdAt, updatedAt:createdAt, holdStartedAt:null, holdTotalMs:0, resolvedAt:null, slaTargetMs:($("fPriority").value==="High" ? 2 : 8) * 3600000,
       updated:"Just now", updatedSort:-Date.parse(createdAt), status:"open",
       desc: $("fDesc").value.trim() || "No description provided.",
       activity:[["Ticket created","J. McQuiller",createdAt]]

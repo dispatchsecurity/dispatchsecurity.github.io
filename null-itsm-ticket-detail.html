@@ -1001,16 +1001,79 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(!v || /^just now$/i.test(String(v).trim())) return "Date not recorded";
     return String(v);
   }
+
+  function fmtDateTime(iso){
+    var valid = validIso(iso);
+    if(!valid) return "Date not recorded";
+    return new Date(valid).toLocaleString(undefined, {
+      month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"
+    });
+  }
+  function fmtDuration(ms){
+    if(ms == null || isNaN(ms)) return "Not recorded";
+    var minutes = Math.max(0, Math.floor(ms / 60000));
+    if(minutes < 1) return "<1m";
+    if(minutes < 60) return minutes + "m";
+    var hours = Math.floor(minutes / 60), mins = minutes % 60;
+    if(hours < 24) return hours + "h" + (mins ? " " + String(mins).padStart(2,"0") + "m" : "");
+    var days = Math.floor(hours / 24), remHours = hours % 24;
+    return days + "d" + (remHours ? " " + remHours + "h" : "");
+  }
+  function parseSlaTargetMs(r){
+    if(typeof r.slaTargetMs === "number" && r.slaTargetMs > 0) return r.slaTargetMs;
+    var m = String(r.sla || "").match(/(\d+)\s*h(?:\s*(\d+)\s*m)?/i);
+    if(m) return (Number(m[1]) * 60 + Number(m[2] || 0)) * 60000;
+    if(r.priority === "Critical" || r.priority === "High") return 2 * 3600000;
+    if(r.priority) return 8 * 3600000;
+    return null;
+  }
+  function computeTicketAge(r, nowMs){
+    var created = validIso(r.createdAt || r.created_at);
+    if(!created) return null;
+    var resolved = validIso(r.resolvedAt || r.resolved_at);
+    var end = (["resolved","closed"].indexOf(r.status) !== -1 && resolved)
+      ? Date.parse(resolved) : (nowMs || Date.now());
+    var holdTotal = Number(r.holdTotalMs || 0);
+    if(!isFinite(holdTotal) || holdTotal < 0) holdTotal = 0;
+    var holdStarted = validIso(r.holdStartedAt || r.hold_started_at);
+    if(r.status === "on_hold" && !holdStarted) return null;
+    var currentHold = (r.status === "on_hold" && holdStarted)
+      ? Math.max(0, end - Date.parse(holdStarted)) : 0;
+    return Math.max(0, end - Date.parse(created) - holdTotal - currentHold);
+  }
+  function ticketAgeLabel(r){
+    var age = computeTicketAge(r);
+    if(age == null) return "Not recorded";
+    return fmtDuration(age) + (r.status === "on_hold" ? " (paused on hold)" : "");
+  }
+  function ticketHoldLabel(r){
+    var total = Number(r.holdTotalMs || 0);
+    if(!isFinite(total) || total < 0) total = 0;
+    var started = validIso(r.holdStartedAt || r.hold_started_at);
+    if(r.status === "on_hold" && started) total += Math.max(0, Date.now() - Date.parse(started));
+    if(r.status === "on_hold" && !started) return "On hold, start not recorded";
+    return total ? fmtDuration(total) : "None";
+  }
+  function ticketSlaLabel(r){
+    var target = parseSlaTargetMs(r), age = computeTicketAge(r);
+    if(!target) return r.sla || "—";
+    if(age == null) return fmtDuration(target) + " target, age not recorded";
+    var remaining = target - age;
+    var paused = r.status === "on_hold" ? " (paused)" : "";
+    if(["resolved","closed"].indexOf(r.status) !== -1){
+      return remaining < 0 ? "Breached by " + fmtDuration(-remaining)
+        : fmtDuration(remaining) + " to spare";
+    }
+    return remaining <= 0 ? "Breached " + fmtDuration(-remaining) + " ago" + paused
+      : fmtDuration(remaining) + " left" + paused;
+  }
   function reqDisplay(r){
     var source = String((r && r.req) || "")
       .replace(/\s*·\s*(just now|date not recorded|not recorded)\s*$/i, "")
       .trim();
     if(!source) return "—";
     if(!/^Created from\b/i.test(source)) return source;
-    if(r && validIso(r.createdAt)){
-      var label = relTime(r.createdAt);
-      return source + " · " + (label === "Just now" ? "just now" : label);
-    }
+    if(r && validIso(r.createdAt)) return source + " · " + fmtDateTime(r.createdAt);
     return source + " · date not recorded";
   }
   function normalizeRecordTimes(r){
@@ -1029,6 +1092,15 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     if(r.createdAt && r.updatedAt && Date.parse(r.updatedAt) < Date.parse(r.createdAt)){
       r.updatedAt = r.createdAt;
     }
+    r.holdStartedAt = validIso(r.holdStartedAt || r.hold_started_at);
+    r.holdTotalMs = (typeof r.holdTotalMs === "number" && r.holdTotalMs >= 0) ? r.holdTotalMs : 0;
+    var resolutionActivity = (Array.isArray(r.activity) ? r.activity : []).filter(function(a){
+      return a && a[3] === "resolution";
+    })[0];
+    r.resolvedAt = validIso(r.resolvedAt || r.resolved_at) ||
+      validIso(resolutionActivity && resolutionActivity[2]);
+    r.slaTargetMs = parseSlaTargetMs(r);
+    r.ageMs = computeTicketAge(r);
     r.updated = relTime(r.updatedAt);
     r.updatedSort = r.updatedAt ? -Date.parse(r.updatedAt) : Number.MAX_SAFE_INTEGER;
     if(r.opened && /^just now$/i.test(String(r.opened).trim())){
@@ -1104,7 +1176,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   }
 
   /* ---------- labels ---------- */
-  var TICKET_STATUS = { open:"Open", in_progress:"In Progress", pending:"Pending", resolved:"Resolved" };
+  var TICKET_STATUS = { open:"Open", in_progress:"In Progress", pending:"Pending", on_hold:"On Hold", resolved:"Resolved", closed:"Closed" };
   var CHANGE_STATUS = { pending:"Pending", approved:"Approved", scheduled:"Scheduled", in_progress:"In Progress", completed:"Completed", draft:"Draft", new:"Draft", pending_approval:"Pending Approval", implementing:"In Progress", implemented:"Completed", failed:"Failed", rolled_back:"Rolled Back", closed:"Closed", cancelled:"Cancelled" };
   /* API status keys (lowercase) map to the same labels; demo statuses are
      already labels and pass through unchanged. */
@@ -1124,7 +1196,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     return r.status==="resolved";
   }
   var STATUS_OPTS = {
-    ticket: [["open","Open"],["in_progress","In Progress"],["pending","Pending"],["resolved","Resolved"]],
+    ticket: [["open","Open"],["in_progress","In Progress"],["pending","Pending"],["on_hold","On Hold"],["resolved","Resolved"]],
     change: [["draft","Draft"],["pending","Pending"],["approved","Approved"],["scheduled","Scheduled"],["in_progress","In Progress"],["completed","Completed"],["failed","Failed"],["rolled_back","Rolled Back"],["cancelled","Cancelled"],["closed","Closed"]],
     problem: [["Investigating","Investigating"],["Root Cause Identified","Root Cause Identified"],["Workaround in Place","Workaround in Place"],["Known Error","Known Error"],["Resolved","Resolved"]]
   };
@@ -1135,8 +1207,8 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
   };
   function stepIndex(r){
     if(shape==="ticket"){
-      if(r.status==="resolved") return 99;
-      if(r.status==="in_progress") return 1;
+      if(r.status==="resolved" || r.status==="closed") return 99;
+      if(r.status==="in_progress" || r.status==="on_hold") return 1;
       return 0;
     }
     if(shape==="change"){
@@ -1259,7 +1331,10 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       if(rec.slaDue) kv += kvRow("Resolution due", esc(rec.slaDue));
       if(rec.emailNote) kv += kvRow("Email intake", esc(rec.emailNote));
       if(rec.reviewNote) kv += kvRow("Review", esc(rec.reviewNote));
-      kv += kvRow("Submitted", esc(oldestTime() || rec.updated || "—"));
+      kv += kvRow("Submitted", esc(rec.createdAt ? fmtDateTime(rec.createdAt) : oldestTime()));
+      kv += kvRow("Age", esc(ticketAgeLabel(rec)));
+      kv += kvRow("Time on hold", esc(ticketHoldLabel(rec)));
+      kv += kvRow("SLA", esc(ticketSlaLabel(rec)));
       kv += kvRow("Last updated", esc(rec.updatedAt ? relTime(rec.updatedAt) : fmtTimeValue(rec.updated)));
       $("detailsKv").innerHTML = kv;
       $("dDesc").textContent = rec.desc || "No description was recorded for this ticket.";
@@ -1999,9 +2074,20 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       }
     }
     var old = statusLabel(rec);
+    var oldStatus = rec.status;
+    var transitionAt = new Date().toISOString();
+    if(shape==="ticket" && oldStatus==="on_hold" && v!=="on_hold"){
+      if(rec.holdStartedAt){
+        rec.holdTotalMs = Number(rec.holdTotalMs || 0) +
+          Math.max(0, Date.parse(transitionAt) - Date.parse(rec.holdStartedAt));
+      }
+      rec.holdStartedAt = null;
+    }
     rec.status = v;
-    if(shape==="ticket" && v==="resolved"){ rec.sla = "—"; }
-    if(shape==="ticket" && v!=="resolved" && rec.sla==="—"){ rec.sla = rec.priority==="High" ? "2h 00m" : "8h 00m"; }
+    if(shape==="ticket" && v==="on_hold" && oldStatus!=="on_hold") rec.holdStartedAt = transitionAt;
+    if(shape==="ticket" && v==="resolved") rec.resolvedAt = transitionAt;
+    if(shape==="ticket" && oldStatus==="resolved" && v!=="resolved") rec.resolvedAt = null;
+    if(shape==="ticket" && (!rec.sla || rec.sla==="—")){ rec.sla = rec.priority==="High" ? "2h 00m" : "8h 00m"; }
     var nl = statusLabel(rec);
     if(isResolved(rec)) addActivity("Resolved by " + me() + ".", "resolution");
     else addActivity("Status changed from " + old + " to " + nl + " by " + me() + ".", "status");
@@ -2015,7 +2101,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
       var back = shape==="change" ? "in_progress" : shape==="problem" ? "Investigating" : "open";
       var old = statusLabel(rec);
       rec.status = back;
-      if(shape==="ticket") rec.sla = rec.priority==="High" ? "2h 00m" : "8h 00m";
+      if(shape==="ticket"){ rec.resolvedAt = null; rec.sla = rec.priority==="High" ? "2h 00m" : "8h 00m"; }
       addActivity("Reopened by " + me() + " (was " + old + ").", "status");
       render(); demoToast(TYPE_WORD + " " + id + " reopened.");
     } else {
@@ -2642,7 +2728,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
     rec = {
       id: t.number, title: t.title, category: m.category, priority: m.priority,
       sla: m.sla, slaState: m.slaState, assignee: m.assignee, group: m.group,
-      status: m.status, desc: t.description || "", updated: m.updated, createdAt: t.created_at, updatedAt: t.updated_at,
+      status: m.status, desc: t.description || "", updated: m.updated, createdAt: t.created_at, updatedAt: t.updated_at, resolvedAt: t.resolved_at, holdStartedAt: t.hold_started_at, holdTotalMs: t.hold_total_ms,
       req: m.requesterName, source: m.source, sourceKey: m.sourceKey,
       requestType: (t.request_type === "service_request" ? "Service Request" : t.request_type === "problem" ? "Problem" : "Incident"),
       impact: t.impact || "", urgency: t.urgency || "",
