@@ -2,9 +2,9 @@
    NULL ITSM: incident task board (late-audit candidate 5).
 
    Board view of the tickets visible to the caller, grouped by the
-   existing ticket statuses only: open, in_progress, pending,
-   resolved, closed. There is no On Hold status in NULL and no such
-   column is invented. Cards link to ticket detail. Status moves
+   ticket statuses: open, in_progress, pending, on_hold, resolved,
+   closed. Age and SLA pause on hold. Cards link to ticket detail.
+   Status moves
    use explicit move controls (not drag) and go through the
    existing PATCH /tickets/{id} transition, so its permission and
    visibility rules apply and its errors are surfaced in place; a
@@ -25,6 +25,7 @@
     { key: 'open', label: 'Open' },
     { key: 'in_progress', label: 'In Progress' },
     { key: 'pending', label: 'Pending' },
+    { key: 'on_hold', label: 'On Hold' },
     { key: 'resolved', label: 'Resolved' },
     { key: 'closed', label: 'Closed' },
   ];
@@ -46,7 +47,7 @@
       '.tb-copy{margin:0 0 10px;color:var(--dim);max-width:900px}' +
       '.tb-state{margin:0 0 10px;color:var(--dim)}' +
       '.tb-msg{margin:0 0 10px}' +
-      '.tb-board{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}' +
+      '.tb-board{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}' +
       '.tb-col{border:1px solid var(--border,rgba(0,0,0,.12));border-radius:10px;padding:8px;min-height:120px}' +
       '.tb-col h3{margin:0 0 8px;font-size:13px}' +
       '.tb-card{border:1px solid var(--border,rgba(0,0,0,.12));border-radius:8px;padding:8px;margin:0 0 8px;background:var(--card,transparent)}' +
