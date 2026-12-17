@@ -296,6 +296,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     <div class="body">
       <p class="panel-note">Surveys collect responses against real tickets or requests. There are no invitations or automatic triggers; open a survey to submit a response. Response detail is visible to survey managers.</p>
       <div id="surveysBody"></div>
+      <section class="panel table-panel srs-panel" id="surveyResponseSummary" aria-label="Ticket Survey Response Summary"><div class="panel-head"><div><h3>Ticket Survey Response Summary</h3><p>Surveys with recorded response counts and surveys with none, by age. Counts only: no answers, scores, or ranking.</p></div></div><div id="surveyResponseSummaryBody" role="status" aria-live="polite"><p class="srs-state">Loading ticket survey response summary…</p></div></section>
     </div>
   </section>
 
@@ -1910,6 +1911,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-playbooks.js"></script>
+<script src="js/null-survey-response-summary.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   (function () {

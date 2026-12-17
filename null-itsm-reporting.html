@@ -316,6 +316,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
     </div>
   </section>
       <section class="panel table-panel gef-panel" id="grcEvidenceFreshness" aria-label="GRC Evidence Freshness"><div class="panel-head"><div><h3>GRC Evidence Freshness</h3><p>Controls with no recorded evidence first, then oldest latest evidence, with exception expiry states. No compliance verdict is computed here.</p></div></div><div id="grcEvidenceFreshnessBody" role="status" aria-live="polite"><p class="gef-state">Loading GRC evidence freshness summary…</p></div></section>
+      <section class="panel table-panel iejh-panel" id="importExportJobHealth" aria-label="Import and Export Job Health Summary"><div class="panel-head"><div><h3>Import and Export Job Health Summary</h3><p>Recorded import and export jobs by status and age, failed and never-finished listed. Payloads and storage keys are never shown; nothing is reprocessed or downloaded here.</p></div></div><div id="importExportJobHealthBody" role="status" aria-live="polite"><p class="iejh-state">Loading import and export job health summary…</p></div></section>
 </main>
 
 <div class="modal-wrap" id="dashboardModal" role="dialog" aria-modal="true" aria-labelledby="dashboardModalTitle">
@@ -1725,6 +1726,7 @@ html[data-theme="dark"] .btn-primary,html[data-theme="dark"] .btn-purple{color:#
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-grc-evidence-freshness.js"></script>
+<script src="js/null-import-export-job-health.js"></script>
 <script src="js/null-schedule-run-health.js"></script>
 <script src="js/null-shell.js"></script>
 <script>

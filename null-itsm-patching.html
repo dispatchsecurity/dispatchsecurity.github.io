@@ -540,6 +540,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
     </footer>
   </div>
       <section class="panel table-panel dpe-panel" id="declinedPatchExposure" aria-label="Declined Patch Exposure Queue"><div class="panel-head"><div><h3>Declined Patch Exposure Queue</h3><p>Declined or superseded patches with still-open findings, oldest disposition first. Warning only: nothing is reinstated, deployed, or auto-approved here.</p></div></div><div id="declinedPatchExposureBody" role="status" aria-live="polite"><p class="dpe-state">Loading declined patch exposure queue…</p></div></section>
+      <section class="panel table-panel aifa-panel" id="appItemFailureAging" aria-label="App Deployment Item Failure Aging Queue"><div class="panel-head"><div><h3>App Deployment Item Failure Aging Queue</h3><p>App deployment items by recorded outcome and age, failed and long-pending oldest first. Nothing is retried, installed, or uninstalled here.</p></div></div><div id="appItemFailureAgingBody" role="status" aria-live="polite"><p class="aifa-state">Loading app deployment item failure aging queue…</p></div></section>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -549,6 +550,7 @@ html[data-theme="dark"] .null-shell a.null-side-item.active{color:#1d2b20}
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-tickets.js"></script>
 <script src="js/null-declined-patch-exposure.js"></script>
+<script src="js/null-app-item-failure-aging.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
   /* Patching workspace shell render (see shell-contract.md section 6).

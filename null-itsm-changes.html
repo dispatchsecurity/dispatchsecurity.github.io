@@ -463,6 +463,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
         <div class="blackout-violations" id="blackout-violations"></div>
       </section>
       <section class="coa-panel" id="changeAnalytics" aria-label="Change outcome analytics and approval queue"><h2>Change outcomes and approval queue</h2><p class="coa-copy">Descriptive recorded statuses. The pending list is an approval queue, not a CAB workbench: nothing here auto-approves or executes a change.</p><div id="changeAnalyticsBody" role="status" aria-live="polite"><p class="coa-state">Loading change outcomes…</p></div></section>
+      <section class="panel table-panel cpa-panel" id="changePendingApproval" aria-label="Change Pending Approval Aging Queue"><div class="panel-head"><div><h3>Change Pending Approval Aging Queue</h3><p>Changes awaiting approval oldest first by age and type, pending approver assignments counted. Not a CAB workbench: nothing is approved or escalated here.</p></div></div><div id="changePendingApprovalBody" role="status" aria-live="polite"><p class="cpa-state">Loading change pending approval aging queue…</p></div></section>
       <section class="cra-panel" id="changeRiskAssessments" aria-label="Structured change risk assessment record"><h2>Change risk assessment record</h2><p class="cra-copy">Recorded risk factors and stated mitigation on a change. No score is computed, and recording approves and blocks nothing.</p><div id="changeRiskBody" role="status" aria-live="polite"><p class="cra-state">Loading risk assessments…</p></div></section>
       <section class="cal-panel" id="changeCalendar" aria-label="Change maintenance calendar">
         <div class="cal-head">
@@ -1754,6 +1755,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 <script src="js/null-change-calendar.js"></script>
 
 <script src="js/null-change-analytics.js"></script>
+<script src="js/null-change-pending-approval.js"></script>
     <script src="js/null-change-risk-assessments.js"></script>
 <script src="js/null-shell.js"></script>
 <script>
