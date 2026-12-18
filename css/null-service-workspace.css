@@ -1,0 +1,126 @@
+/* NULL Service workspace alignment (ticketing pages only).
+   Pattern: black global header, collapsible module navigation,
+   workspace tabs with several records open, compact queue,
+   multi-panel detail with contextual right rail and action toolbar.
+   Branding is original NULL Sakura; no vendor assets or text.
+   Scoped to body.null-service so Endpoint (Jade) and the frozen
+   sign-in / Command Center / Organization Users pages are untouched. */
+
+body.null-service {
+  --sakura: #ddb2bc;
+  --sakura-deep: #8a4b5c;
+  --sakura-darker: #713c4a;
+  --sakura-soft: #f7e8ec;
+  /* Page accent tokens were Jade (Endpoint). Service is Sakura. */
+  --purple: var(--sakura-deep);
+  --purple2: var(--sakura-darker);
+  --lav: var(--sakura);
+  --lav-bg: var(--sakura-soft);
+  --shell-accent: var(--sakura);
+  --shell-accent-deep: var(--sakura-deep);
+  --shell-accent-soft: var(--sakura-soft);
+  --shell-link: var(--sakura-deep);
+  --shell-focus: var(--sakura-deep);
+  --shell-topbar-bg: #080808;
+  --shell-topbar-bg-2: #141414;
+  --shell-modnav-text-active: var(--ink);
+  --shell-sidebar-bg: #fbf7f5;
+  --shell-sidebar-line: #ecd9de;
+  --shell-sidebar-hover: var(--sakura-soft);
+  --shell-sidebar-active-bg: var(--sakura-soft);
+  --shell-sidebar-active-text: var(--ink);
+  --shell-sidebar-active-bar: var(--sakura-deep);
+}
+body.null-service [hidden] { display: none !important; }
+
+/* Black global header, Sakura brand sub */
+body.null-service .null-topbar { background: #080808; }
+body.null-service .null-brand .sub { color: var(--sakura); }
+body.null-service .null-user-chip .avatar { background: var(--sakura); color: #2a161c; }
+
+/* Module nav: neutral text, Sakura active indicator (was Jade) */
+body.null-service .null-modnav-item { color: var(--ink2); }
+body.null-service .null-modnav-item.active { color: var(--ink); font-weight: 650; }
+body.null-service .null-modnav-item.active::after { background: var(--sakura-deep); height: 3px; }
+
+/* Collapsible module navigation (left rail) */
+body.null-service .null-sidebar { width: 208px; flex-basis: 208px; }
+body.null-service .null-side-item { color: var(--ink2); padding-top: 6px; padding-bottom: 6px; }
+body.null-service .null-side-item.active {
+  background: var(--sakura-soft); color: var(--ink); font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--sakura-deep);
+}
+body.null-service .null-side-label { width: 100%; text-align: left; background: none; border: 0; cursor: pointer; font: inherit; }
+@media (min-width: 1021px) {
+  body.null-service.null-ws-nav-collapsed .null-sidebar { display: none; }
+}
+
+/* Workspace tab strip: list, queue, and every open record */
+.null-ws-bar {
+  display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap;
+  padding: 8px 18px 0; background: var(--paper2, #f7f8fa);
+  border-bottom: 1px solid var(--line, #e2e5ea);
+}
+.null-ws-toggle {
+  align-self: center; margin-right: 8px; min-height: 30px; padding: 0 10px;
+  border: 1px solid var(--line2, #d0d5dd); border-radius: 4px;
+  background: var(--card, #fff); color: var(--ink2, #3d4450);
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.null-ws-toggle:hover { border-color: var(--sakura-deep); color: var(--ink); }
+.null-ws-tab {
+  display: inline-flex; align-items: center; gap: 7px; max-width: 260px;
+  padding: 7px 8px 7px 12px; border: 1px solid var(--line, #e2e5ea);
+  border-bottom: 0; border-radius: 6px 6px 0 0; background: #eceff3;
+  color: var(--ink2, #3d4450); font-size: 12.5px; font-weight: 550;
+  text-decoration: none; white-space: nowrap;
+}
+.null-ws-tab .lbl { overflow: hidden; text-overflow: ellipsis; }
+.null-ws-tab:hover { background: var(--sakura-soft); color: var(--ink); }
+.null-ws-tab.active {
+  background: var(--card, #fff); color: var(--ink); font-weight: 700;
+  box-shadow: inset 0 3px 0 var(--sakura-deep);
+}
+.null-ws-close {
+  border: 0; background: none; color: var(--muted, #667085); cursor: pointer;
+  font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 3px; min-height: 0;
+}
+.null-ws-close:hover { color: var(--ink); background: var(--sakura-soft); }
+html[data-theme="dark"] .null-ws-tab { background: #1e2126; }
+html[data-theme="dark"] .null-ws-tab.active { background: var(--card); }
+
+/* Compact density: queue and detail read as a workspace, not a page */
+body.null-service .content { padding: 14px 18px 24px; max-width: none; }
+body.null-service .page-head { padding-bottom: 10px; }
+body.null-service .subhead { font-size: 13.5px; }
+body.null-service .crumb b { color: var(--sakura-deep); }
+body.null-service .btn-primary { border-radius: 4px; padding: 0 14px; }
+body.null-service .btn-ghost { border-radius: 4px; }
+body.null-service .tabs .tab.active, body.null-service .tab.active {
+  box-shadow: inset 0 -3px 0 var(--sakura-deep);
+}
+body.null-service .filters { gap: 8px; margin-top: 10px; margin-bottom: 10px; }
+body.null-service .fsearch { flex: 1 1 280px; max-width: 420px; }
+body.null-service table th { padding: 7px 10px; font-size: 11px; letter-spacing: .04em; }
+body.null-service table td { padding: 7px 10px; font-size: 13px; }
+body.null-service td.id { color: var(--sakura-deep); font-weight: 650; }
+body.null-service tbody tr:hover { background: var(--sakura-soft); }
+body.null-service .empty { padding: 28px 16px; }
+body.null-service .q-counts { gap: 8px; margin: 12px 0 4px; }
+body.null-service .q-chip { padding: 8px 14px; border-radius: 4px; }
+body.null-service .q-chip b { font-size: 18px; }
+
+/* Detail: action toolbar bar + sticky contextual rail (SLA, assignment,
+   progress, related assets/records) beside the multi-panel record */
+body.null-service .d-actions {
+  background: var(--paper2); border: 1px solid var(--line);
+  border-top: 3px solid var(--sakura-deep); border-radius: 4px;
+  padding: 8px 10px; margin: 12px 0 !important;
+}
+body.null-service .d-grid { gap: 12px; margin-top: 12px; }
+body.null-service .d-panel { border-radius: 4px; padding: 12px 14px; margin-bottom: 12px; }
+body.null-service .d-panel h2 { font-size: 16px; }
+body.null-service .d-panel h3 { font-size: 14px; }
+@media (min-width: 1021px) {
+  body.null-service .d-grid > div:last-child { position: sticky; top: 12px; }
+}
