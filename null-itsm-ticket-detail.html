@@ -460,8 +460,9 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 </style>
 <style id="null-shell-body-override">/* Shell migration: the shared shell owns the page frame now, so the old body padding/grid must not inset it. */ body{padding:0 !important;display:block !important}</style>
+<link rel="stylesheet" href="css/null-service-workspace.css" />
 </head>
-<body data-requires-auth>
+<body data-requires-auth class="null-service">
 
 
   <!-- ================= MAIN ================= -->
@@ -3859,5 +3860,6 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <script src="js/null-demo-access.js"></script>
 <script src="js/null-pwa.js"></script>
-  </body>
+  <script src="js/null-service-workspace.js"></script>
+</body>
 </html>
