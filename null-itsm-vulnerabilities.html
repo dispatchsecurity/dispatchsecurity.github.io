@@ -415,6 +415,7 @@ html[data-theme="dark"] .null-mention-item:hover { background: var(--purple-soft
 html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); border-color: var(--jade-deep); color: var(--purple-ink); }
 
 </style>
+<link rel="stylesheet" href="css/null-endpoint-console.css" />
 </head>
 <body data-requires-auth>
 <div id="null-shell-root"></div>
@@ -589,6 +590,14 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
           <thead><tr><th scope="col">CVE ID</th><th scope="col">Severity</th><th scope="col">CVSS</th><th scope="col">EPSS score</th><th scope="col">EPSS percentile</th><th scope="col">KEV</th><th scope="col">KEV due</th></tr></thead>
           <tbody id="cveBody"><tr><td colspan="7" style="color:var(--muted)">Loading&hellip;</td></tr></tbody>
         </table>
+        </div>
+      </section>
+
+      <!-- Exception expiry queue: lapsed, unapprovable, horizon, pending age (Dec 18) -->
+      <section class="panel full vee-panel" id="vulnExceptionExpiry" aria-label="Vulnerability exception expiry queue">
+        <div class="panel-head"><div><h3>Exception Expiry Queue</h3><p>Live exceptions in urgency order. An approved exception past expiry no longer suppresses its finding, sweep or no sweep. A requested exception past its proposed expiry cannot be approved. Warning only: nothing is decided, expired, or swept here.</p></div></div>
+        <div id="vulnExceptionExpiryBody" role="status" aria-live="polite" style="padding:0 18px 14px">
+          <p>Loading exception expiry queue.</p>
         </div>
       </section>
 
@@ -816,6 +825,7 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 
 <script src="js/null-tickets.js"></script>
 <script src="js/null-exposure-age.js"></script>
+<script src="js/null-vuln-exception-expiry.js"></script>
 <script src="js/null-encryption-posture.js"></script>
 <script src="js/null-endpoints.js"></script>
 <script src="js/null-shell.js"></script>
@@ -1997,5 +2007,6 @@ html[data-theme="dark"] .null-mention-chip { background: var(--purple-soft); bor
 })();
 </script>
 <script src="js/null-pwa.js"></script>
-  </body>
+  <script src="js/null-endpoint-console.js" defer></script>
+</body>
 </html>
